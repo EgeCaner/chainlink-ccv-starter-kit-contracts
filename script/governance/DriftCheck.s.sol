@@ -506,8 +506,9 @@ contract DriftCheck is Script {
   ///         under its tag vs the fee config keyed by the lane's destination. An absent
   ///         `bpsFeeConfig` / `requireAllTokensPriced` expects the contract default.
   /// @dev The token -> adapter mapping cannot be enumerated on-chain, so only tokens the
-  ///      record knows are compared. Bps settings declared for a verifier the record says
-  ///      is a stock CommitteeVerifier can never be applied, so they count as drift too.
+  ///      record knows are compared. A verifier's kind is read from the chain; a record
+  ///      naming the other kind is one drift. Bps settings declared for a stock
+  ///      CommitteeVerifier can never be applied, so they count as drift too.
   function checkBpsFees(
     Types.Deployment memory deployment,
     BpsConfigLib.LaneBpsFee[] memory laneFees,
@@ -518,7 +519,17 @@ contract DriftCheck is Script {
       string memory prefix = string.concat("verifier ", ConfigLib.tagToString(entry.versionTag), " ");
       bool declaredRequireAll = BpsConfigLib.requireAllTokensPricedFor(policies, entry.versionTag);
 
-      if (!BpsConfigLib.isBpsVerifier(entry)) {
+      bool isBps = BpsConfigLib.isRecordedAsBps(entry);
+      if (_hasCode(entry.addr)) {
+        isBps = BpsConfigLib.isLiveBps(entry.addr);
+        string memory mismatch = BpsConfigLib.kindMismatchError(entry, isBps);
+        if (bytes(mismatch).length != 0) {
+          console2.log(string.concat("DRIFT_DETECTED ", mismatch));
+          ++drift;
+        }
+      }
+
+      if (!isBps) {
         drift += _bpsDeclaredOnStockVerifier(deployment.aliasName, entry.versionTag, declaredRequireAll, laneFees);
         continue;
       }
