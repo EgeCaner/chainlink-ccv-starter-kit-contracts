@@ -519,14 +519,12 @@ contract DriftCheck is Script {
       string memory prefix = string.concat("verifier ", ConfigLib.tagToString(entry.versionTag), " ");
       bool declaredRequireAll = BpsConfigLib.requireAllTokensPricedFor(policies, entry.versionTag);
 
-      bool isBps = BpsConfigLib.isRecordedAsBps(entry);
-      if (_hasCode(entry.addr)) {
-        isBps = BpsConfigLib.isLiveBps(entry.addr);
-        string memory mismatch = BpsConfigLib.kindMismatchError(entry, isBps);
-        if (bytes(mismatch).length != 0) {
-          console2.log(string.concat("DRIFT_DETECTED ", mismatch));
-          ++drift;
-        }
+      if (!_hasCode(entry.addr)) continue; // reported by checkReachability
+      bool isBps = BpsConfigLib.isLiveBps(entry.addr);
+      string memory mismatch = BpsConfigLib.kindMismatchError(entry, isBps);
+      if (bytes(mismatch).length != 0) {
+        console2.log(string.concat("DRIFT_DETECTED ", mismatch));
+        ++drift;
       }
 
       if (!isBps) {
@@ -534,7 +532,6 @@ contract DriftCheck is Script {
         continue;
       }
 
-      require(entry.addr.code.length != 0, "DriftCheck: no code at recorded bps verifier (wrong --rpc-url?)");
       BpsFeeCommitteeVerifier bps = BpsFeeCommitteeVerifier(entry.addr);
       drift += _diffBool(
         string.concat(prefix, "requireAllTokensPriced"), declaredRequireAll, bps.requireAllTokensPriced()
@@ -565,7 +562,7 @@ contract DriftCheck is Script {
   ///         prices another token) is one drift: its args cannot be read back.
   /// @dev Adapters are immutable, so drift here never means "someone changed it": it
   ///      means the record names the wrong address, or was edited after the deploy.
-  ///      A codeless adapter reverts without the marker, like every other contract.
+  ///      A codeless adapter is one drift and the rest are still checked.
   function checkPriceAdapters(
     Types.Deployment memory deployment
   ) public view returns (uint256 drift) {
@@ -573,9 +570,17 @@ contract DriftCheck is Script {
       Types.PriceAdapterDeployment memory recorded = deployment.priceAdapters[i];
       string memory label =
         string.concat("price adapter ", vm.toString(recorded.addr), " for token ", vm.toString(recorded.args.token));
-      require(
-        recorded.addr.code.length != 0, string.concat("DriftCheck: no code at recorded ", label, " (wrong --rpc-url?)")
-      );
+      if (!_hasCode(recorded.addr)) {
+        console2.log(
+          string.concat(
+            "DRIFT_DETECTED ",
+            label,
+            " has NO CODE at its recorded address (stale or wrong-chain record in config/deployments) - its checks are skipped"
+          )
+        );
+        ++drift;
+        continue;
+      }
       (bool known, Types.PriceAdapterConfig memory live) = PriceAdapterLib.describe(recorded.addr);
       if (!known) {
         console2.log(

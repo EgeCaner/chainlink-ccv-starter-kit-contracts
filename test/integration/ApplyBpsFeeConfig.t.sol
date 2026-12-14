@@ -271,6 +271,21 @@ contract ApplyBpsFeeConfigTest is Test {
     assertEq(drift.checkBpsFees(deployment, _lanes(_fee(false, 0, 0, 0)), _policies(false)), 1);
   }
 
+  /// @dev A codeless verifier is reported by checkReachability; the verifiers after it are
+  ///      still checked.
+  function test_drift_codelessVerifierIsSkippedAndTheRestAreChecked() public view {
+    Types.Deployment memory deployment = _record("BpsFeeCommitteeVerifier");
+    Types.VerifierDeployment memory live = deployment.verifiers[0];
+    deployment.verifiers = new Types.VerifierDeployment[](2);
+    deployment.verifiers[0].versionTag = OTHER_TAG;
+    deployment.verifiers[0].addr = address(0xC0DE1E55);
+    deployment.verifiers[0].contractName = "BpsFeeCommitteeVerifier";
+    deployment.verifiers[1] = live;
+
+    // two unregistered adapters + one fee config + requireAllTokensPriced, on the live one
+    assertEq(drift.checkBpsFees(deployment, _lanes(_fee(true, 5, 50, 5000)), _policies(true)), 4);
+  }
+
   /// @dev A name other than the stock or bps one is classified by the chain, not reported.
   function test_drift_otherNameOnABpsVerifierIsNotDrift() public {
     BpsConfigLib.LaneBpsFee[] memory lanes = _lanes(_fee(true, 5, 50, 5000));
