@@ -187,6 +187,8 @@ setting pushed on-chain.
       // uses (the address `make deploy-price-adapter` logs and records). Tokens unique per
       // verifier, both addresses non-zero. Absent = no adapter registered. To stop pricing
       // a token, delete its entry, then `make remove-price-adapter`.
+      // The adapter address must be in config/deployments/<alias>.json, recorded for the
+      // same token. Otherwise validate-config fails and apply-bps-config reverts.
       // "pricedTokens": [{ "token": "0x...", "adapter": "0x..." }]
     }
   ],

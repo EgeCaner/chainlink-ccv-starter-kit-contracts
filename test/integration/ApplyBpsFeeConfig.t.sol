@@ -99,7 +99,7 @@ contract ApplyBpsFeeConfigTest is Test {
     bps.setPriceAdapter(TOKEN, adapter);
     // the other return values are deliberately ignored
     // forge-lint: disable-next-line(unused-return)
-    (address[] memory tokens,) = script.adaptersToRegister(address(bps), _priced());
+    (address[] memory tokens,) = script.adaptersToRegister(_record("BpsFeeCommitteeVerifier"), address(bps), _priced());
     assertEq(tokens.length, 1);
     assertEq(tokens[0], OTHER_TOKEN);
   }
@@ -110,7 +110,7 @@ contract ApplyBpsFeeConfigTest is Test {
     bps.setPriceAdapter(TOKEN, old);
     // the other return values are deliberately ignored
     // forge-lint: disable-next-line(unused-return)
-    (address[] memory tokens,) = script.adaptersToRegister(address(bps), _priced());
+    (address[] memory tokens,) = script.adaptersToRegister(_record("BpsFeeCommitteeVerifier"), address(bps), _priced());
     assertEq(tokens.length, 2, "TOKEN points at the old adapter, so it is restaged");
   }
 
@@ -120,8 +120,15 @@ contract ApplyBpsFeeConfigTest is Test {
     bps.setPriceAdapter(OTHER_TOKEN, otherAdapter);
     assertEq(_record("BpsFeeCommitteeVerifier").priceAdapters.length, 2, "TOKEN is still recorded");
 
-    BaseScript.Call[] memory calls =
-      script.callsFor(address(bps), _priced(OTHER_TOKEN), new BpsConfigLib.LaneBpsFee[](0), ALIAS, TAG, false);
+    BaseScript.Call[] memory calls = script.callsFor(
+      _record("BpsFeeCommitteeVerifier"),
+      address(bps),
+      _priced(OTHER_TOKEN),
+      new BpsConfigLib.LaneBpsFee[](0),
+      ALIAS,
+      TAG,
+      false
+    );
     assertEq(calls.length, 0, "nothing staged: the entry does not list TOKEN");
     assertEq(address(bps.getPriceAdapter(TOKEN)), address(0));
   }
@@ -130,8 +137,9 @@ contract ApplyBpsFeeConfigTest is Test {
     BpsConfigLib.LaneBpsFee[] memory lanes = new BpsConfigLib.LaneBpsFee[](2);
     lanes[0] = _lane("other-chain", "zz-scratch-other", DEST, TAG, _fee(true, 5, 50, 5000));
     lanes[1] = _lane("other-tag", ALIAS, DEST, OTHER_TAG, _fee(true, 5, 50, 5000));
-    BaseScript.Call[] memory calls =
-      script.callsFor(address(bps), new BpsConfigLib.PricedToken[](0), lanes, ALIAS, TAG, false);
+    BaseScript.Call[] memory calls = script.callsFor(
+      _record("BpsFeeCommitteeVerifier"), address(bps), new BpsConfigLib.PricedToken[](0), lanes, ALIAS, TAG, false
+    );
     assertEq(calls.length, 0);
   }
 
@@ -153,8 +161,10 @@ contract ApplyBpsFeeConfigTest is Test {
       )
     );
     // the expected revert is the assertion; the call returns no value
-    // forge-lint: disable-next-line(unused-return)
-    script.callsFor(address(bps), new BpsConfigLib.PricedToken[](0), lanes, ALIAS, TAG, false);
+    // forge-lint: disable-next-item(unused-return)
+    script.callsFor(
+      _record("BpsFeeCommitteeVerifier"), address(bps), new BpsConfigLib.PricedToken[](0), lanes, ALIAS, TAG, false
+    );
   }
 
   function test_callsFor_rejectsOutOfBoundsPolicy() public {
@@ -162,28 +172,102 @@ contract ApplyBpsFeeConfigTest is Test {
     // the expected revert is the assertion; the call returns no value
     // forge-lint: disable-next-item(unused-return)
     script.callsFor(
-      address(bps), new BpsConfigLib.PricedToken[](0), _lanes(_fee(true, 10_001, 1, 1)), ALIAS, TAG, false
+      _record("BpsFeeCommitteeVerifier"),
+      address(bps),
+      new BpsConfigLib.PricedToken[](0),
+      _lanes(_fee(true, 10_001, 1, 1)),
+      ALIAS,
+      TAG,
+      false
     );
   }
 
+  /// @dev The record lists the adapter for TOKEN, but the adapter itself prices OTHER_TOKEN.
   function test_callsFor_rejectsAnAdapterPricingAnotherToken() public {
-    BpsConfigLib.PricedToken[] memory adapters = new BpsConfigLib.PricedToken[](1);
-    adapters[0].adapter = address(otherAdapter); // prices OTHER_TOKEN
-    adapters[0].token = TOKEN;
-    vm.expectRevert();
+    MockPriceAdapter mispriced = new MockPriceAdapter(OTHER_TOKEN, 1);
+    vm.expectRevert(
+      bytes(
+        string.concat(
+          "ApplyBpsFeeConfig: declared adapter ",
+          vm.toString(address(mispriced)),
+          " prices ",
+          vm.toString(OTHER_TOKEN),
+          ", not its declared token ",
+          vm.toString(TOKEN)
+        )
+      )
+    );
     // the expected revert is the assertion; the call returns no value
-    // forge-lint: disable-next-line(unused-return)
-    script.adaptersToRegister(address(bps), adapters);
+    // forge-lint: disable-next-item(unused-return)
+    script.adaptersToRegister(
+      _recordWith(TOKEN, address(mispriced)), address(bps), _pricedBy(TOKEN, address(mispriced))
+    );
   }
 
   function test_callsFor_rejectsACodelessAdapter() public {
-    BpsConfigLib.PricedToken[] memory adapters = new BpsConfigLib.PricedToken[](1);
-    adapters[0].adapter = address(0xC0DE1E55);
-    adapters[0].token = TOKEN;
-    vm.expectRevert();
+    address codeless = address(0xC0DE1E55);
+    vm.expectRevert(
+      bytes(
+        string.concat(
+          "BaseScript: no code at price adapter ", vm.toString(codeless), " - wrong --rpc-url, or none passed?"
+        )
+      )
+    );
     // the expected revert is the assertion; the call returns no value
     // forge-lint: disable-next-line(unused-return)
-    script.adaptersToRegister(address(bps), adapters);
+    script.adaptersToRegister(_recordWith(TOKEN, codeless), address(bps), _pricedBy(TOKEN, codeless));
+  }
+
+  // ===========================================================================
+  //  callsFor: each pricedTokens adapter address must be in the deployment record
+  // ===========================================================================
+
+  function test_callsFor_rejectsAnUnrecordedAdapter() public {
+    MockPriceAdapter unrecorded = new MockPriceAdapter(TOKEN, 1);
+    vm.expectRevert(bytes(_notRecorded(address(unrecorded), TOKEN)));
+    // the expected revert is the assertion; the call returns no value
+    // forge-lint: disable-next-item(unused-return)
+    script.callsFor(
+      _record("BpsFeeCommitteeVerifier"),
+      address(bps),
+      _pricedBy(TOKEN, address(unrecorded)),
+      _lanes(_fee(true, 5, 50, 5000)),
+      ALIAS,
+      TAG,
+      true
+    );
+  }
+
+  /// @dev otherAdapter is on the record, for OTHER_TOKEN.
+  function test_callsFor_rejectsAnAdapterRecordedForAnotherToken() public {
+    vm.expectRevert(bytes(_notRecorded(address(otherAdapter), TOKEN)));
+    // the expected revert is the assertion; the call returns no value
+    // forge-lint: disable-next-item(unused-return)
+    script.callsFor(
+      _record("BpsFeeCommitteeVerifier"),
+      address(bps),
+      _pricedBy(TOKEN, address(otherAdapter)),
+      _lanes(_fee(true, 5, 50, 5000)),
+      ALIAS,
+      TAG,
+      true
+    );
+  }
+
+  /// @dev The record lists `adapter` and then a later one for TOKEN; the entry names the
+  ///      earlier one and that is the one staged.
+  function test_callsFor_acceptsAnOlderRecordedAdapter() public {
+    MockPriceAdapter newer = new MockPriceAdapter(TOKEN, 2);
+    Types.Deployment memory record = _recordWith(TOKEN, address(newer));
+
+    (address[] memory tokens, IPriceAdapter[] memory toRegister) =
+      script.adaptersToRegister(record, address(bps), _priced(TOKEN));
+    assertEq(tokens.length, 1);
+    assertEq(tokens[0], TOKEN);
+    assertEq(address(toRegister[0]), address(adapter), "the older adapter, as listed");
+
+    _execute(script.callsFor(record, address(bps), _priced(TOKEN), new BpsConfigLib.LaneBpsFee[](0), ALIAS, TAG, false));
+    assertEq(address(bps.getPriceAdapter(TOKEN)), address(adapter));
   }
 
   /// @dev The point of feeConfigError: it accepts exactly what setFeeConfig accepts, so
@@ -259,14 +343,15 @@ contract ApplyBpsFeeConfigTest is Test {
     assertEq(drift.checkBpsFees(record, lanes, _policies(false, _priced(OTHER_TOKEN))), 1);
   }
 
-  /// @dev A listed token needs no record entry: the adapter address comes from the entry.
-  function test_drift_listedTokenWithNoRecordIsCompared() public {
-    Types.Deployment memory record = _record("BpsFeeCommitteeVerifier");
-    record.priceAdapters = new Types.PriceAdapterDeployment[](0);
+  /// @dev The record lists two adapters for TOKEN and the entry names the earlier one: the
+  ///      address compared is the entry's.
+  function test_drift_listedOlderRecordedAdapterIsCompared() public {
+    Types.Deployment memory record = _recordWith(TOKEN, address(new MockPriceAdapter(TOKEN, 2)));
     BpsConfigLib.LaneBpsFee[] memory lanes = _lanes(_fee(false, 0, 0, 0));
     assertEq(drift.checkBpsFees(record, lanes, _policies(false)), 2, "neither adapter registered yet");
-    _execute(_calls(lanes, false));
+    _execute(script.callsFor(record, address(bps), _priced(), lanes, ALIAS, TAG, false));
     assertEq(drift.checkBpsFees(record, lanes, _policies(false)), 0);
+    assertEq(address(bps.getPriceAdapter(TOKEN)), address(adapter));
   }
 
   function test_drift_requireAllTokensPriced() public {
@@ -349,6 +434,28 @@ contract ApplyBpsFeeConfigTest is Test {
       BpsConfigLib.PricedToken({token: token, adapter: token == TOKEN ? address(adapter) : address(otherAdapter)});
   }
 
+  function _pricedBy(
+    address token,
+    address pricedBy
+  ) internal pure returns (BpsConfigLib.PricedToken[] memory priced) {
+    priced = new BpsConfigLib.PricedToken[](1);
+    priced[0] = BpsConfigLib.PricedToken({token: token, adapter: pricedBy});
+  }
+
+  /// @dev The revert both validate-config and apply-bps-config give for `pricedBy`.
+  function _notRecorded(
+    address pricedBy,
+    address token
+  ) internal pure returns (string memory) {
+    return string.concat(
+      "BpsConfigLib: pricedTokens adapter ",
+      vm.toString(pricedBy),
+      " is not recorded for token ",
+      vm.toString(token),
+      " in config/deployments/local_chain.json priceAdapters[] - list an adapter make deploy-price-adapter recorded for that token"
+    );
+  }
+
   function _policies(
     bool requireAll
   ) internal view returns (BpsConfigLib.VerifierBpsPolicy[] memory) {
@@ -375,11 +482,25 @@ contract ApplyBpsFeeConfigTest is Test {
     deployment.priceAdapters = _adapters();
   }
 
+  /// @dev The bps record with one more adapter appended, recorded for `token`.
+  function _recordWith(
+    address token,
+    address appended
+  ) internal view returns (Types.Deployment memory deployment) {
+    deployment = _record("BpsFeeCommitteeVerifier");
+    Types.PriceAdapterDeployment[] memory adapters = new Types.PriceAdapterDeployment[](3);
+    adapters[0] = deployment.priceAdapters[0];
+    adapters[1] = deployment.priceAdapters[1];
+    adapters[2].addr = appended;
+    adapters[2].args.token = token;
+    deployment.priceAdapters = adapters;
+  }
+
   function _calls(
     BpsConfigLib.LaneBpsFee[] memory lanes,
     bool requireAll
   ) internal view returns (BaseScript.Call[] memory) {
-    return script.callsFor(address(bps), _priced(), lanes, ALIAS, TAG, requireAll);
+    return script.callsFor(_record("BpsFeeCommitteeVerifier"), address(bps), _priced(), lanes, ALIAS, TAG, requireAll);
   }
 
   /// @dev msg.sender is this test, the verifier's owner.

@@ -201,6 +201,10 @@ Deploying does not register the adapter. Which verifier uses an adapter is decla
 
 `make apply-bps-config` then registers it on that verifier.
 
+The `adapter` address must be in `deployments/<alias>.json` → `priceAdapters[]`, recorded
+for the same `token`. Otherwise `make validate-config` fails and `apply-bps-config`
+reverts.
+
 ### BPS fee configuration
 
 ```bash
@@ -220,9 +224,9 @@ already current:
 | `setRequireAllTokensPriced` | the verifier entry's `requireAllTokensPriced` | `false` |
 
 The adapter addresses come from `pricedTokens` alone: the deployment record's
-`priceAdapters[]` says what was deployed and is never read to decide what is registered.
-Each adapter is checked to have code and to price exactly its token before anything is
-staged.
+`priceAdapters[]` says what was deployed and does not choose which adapter is registered.
+Each adapter address is checked to be in the record, to have code and to price
+exactly its token before anything is staged.
 
 Before building anything it refuses a `TAG` the record does not list as a
 `BpsFeeCommitteeVerifier`, and a lane that enables a policy for a destination the
@@ -231,7 +235,8 @@ also checks `SAFE_ADDRESS` is the verifier's current owner. `make validate-confi
 the `bpsFeeConfig` bounds (`feeBps <= 10000`, `capUSDCents >= minFeeUSDCents`, a non-zero
 `minFeeUSDCents` when enabled), that each `pricedTokens` entry is `{ token, adapter }`
 with non-zero addresses and no token listed twice, and rejects bps settings aimed at a
-verifier recorded as a stock `CommitteeVerifier`. `make drift` compares all three against
+verifier recorded as a stock `CommitteeVerifier` and a `pricedTokens` adapter address
+that is not in the record. `make drift` compares all three against
 the chain.
 
 Order on each chain:
@@ -264,7 +269,7 @@ is the one that unregisters.
 
 The command writes no config file. The adapter stays deployed (it has no owner and nothing
 to switch off) and its entry stays in `deployments/<alias>.json`: the record lists what is
-deployed, only the deploy scripts write it, and nothing reads it to decide registration.
+deployed, only the deploy scripts write it, and it does not choose what is registered.
 
 - `make drift` expects no adapter on a verifier for a recorded token its `pricedTokens`
   does not list, and reports the verifier until the unregister is on chain. After a `SAFE`

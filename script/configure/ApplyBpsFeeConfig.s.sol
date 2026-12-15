@@ -24,6 +24,9 @@ import {console2} from "forge-std/console2.sol";
 /// @dev Refuses before building anything unless the tag is recorded as a
 ///      BpsFeeCommitteeVerifier: the stock CommitteeVerifier has none of these setters.
 ///
+/// @dev Requires each `pricedTokens` adapter address to be in the deployment record,
+///      recorded for the same token.
+///
 /// @dev Run AFTER apply-remote-config: setFeeConfig rejects an enabled policy for a
 ///      destination the verifier has no remote chain config for. The script checks that
 ///      up front instead of letting the batch revert.
@@ -62,7 +65,8 @@ contract ApplyBpsFeeConfig is BaseScript {
     console2.log("  priced tokens:", priced.length);
     console2.log("  requireAllTokensPriced:", requireAll);
 
-    Call[] memory calls = callsFor(verifier, priced, BpsConfigLib.readLaneBpsFees(), chainAlias, versionTag, requireAll);
+    Call[] memory calls =
+      callsFor(deployment, verifier, priced, BpsConfigLib.readLaneBpsFees(), chainAlias, versionTag, requireAll);
     if (calls.length == 0) console2.log("[ApplyBpsFeeConfig] nothing to do: the verifier already matches config");
     _stageMany(calls);
     _flush(string.concat("apply-bps-fee-config-", chainAlias, "-", ConfigLib.tagToString(versionTag)));
@@ -70,6 +74,7 @@ contract ApplyBpsFeeConfig is BaseScript {
 
   /// @notice Every call a run would stage, in order, skipping what is already current.
   function callsFor(
+    Types.Deployment memory deployment,
     address verifier,
     BpsConfigLib.PricedToken[] memory priced,
     BpsConfigLib.LaneBpsFee[] memory laneFees,
@@ -82,7 +87,7 @@ contract ApplyBpsFeeConfig is BaseScript {
     uint256 n = 0;
 
     // 1. adapters, as one batched call
-    (address[] memory tokens, IPriceAdapter[] memory toRegister) = adaptersToRegister(verifier, priced);
+    (address[] memory tokens, IPriceAdapter[] memory toRegister) = adaptersToRegister(deployment, verifier, priced);
     if (tokens.length != 0) {
       calls[n++] = Call({
         to: verifier, value: 0, data: abi.encodeCall(BpsFeeCommitteeVerifier.setPriceAdapters, (tokens, toRegister))
@@ -136,13 +141,16 @@ contract ApplyBpsFeeConfig is BaseScript {
       Call({to: verifier, value: 0, data: abi.encodeCall(BpsFeeCommitteeVerifier.setFeeConfig, (destSelector, fee))});
   }
 
-  /// @notice The declared adapters the verifier does not have registered yet. Each one is
+  /// @notice The declared adapters the verifier does not have registered yet. Each
+  ///         address must be in the deployment record for the same token. Each one is also
   ///         checked to price exactly its token: setPriceAdapter enforces that too, but a
   ///         reverting batch is a worse place to learn it.
   function adaptersToRegister(
+    Types.Deployment memory deployment,
     address verifier,
     BpsConfigLib.PricedToken[] memory priced
   ) public view returns (address[] memory tokens, IPriceAdapter[] memory toRegister) {
+    BpsConfigLib.requireRecordedAdapters(deployment, priced);
     tokens = new address[](priced.length);
     toRegister = new IPriceAdapter[](priced.length);
     uint256 n = 0;

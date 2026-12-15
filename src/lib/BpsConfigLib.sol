@@ -280,14 +280,13 @@ library BpsConfigLib {
     ConfigLib.verifierByTag(deployment, tag);
   }
 
-  /// @notice Reverts when bps settings are declared for a tag this chain records as a
+  /// @notice Reverts when bps settings are declared for a tag `deployment` records as a
   ///         stock CommitteeVerifier. An unrecorded tag passes: it may not be deployed yet.
   function requireBpsTargetIfDeclared(
-    string memory aliasName,
+    Types.Deployment memory deployment,
     bytes4 tag,
     string memory context
-  ) internal view {
-    Types.Deployment memory deployment = ConfigLib.readDeploymentOrEmpty(aliasName);
+  ) internal pure {
     for (uint256 i = 0; i < deployment.verifiers.length; ++i) {
       if (deployment.verifiers[i].versionTag != tag || isBpsVerifier(deployment.verifiers[i])) continue;
       revert(
@@ -296,9 +295,47 @@ library BpsConfigLib {
           " declares bps settings for tag ",
           ConfigLib.tagToString(tag),
           ", but ",
-          ConfigLib.deploymentPath(aliasName),
+          ConfigLib.deploymentPath(deployment.aliasName),
           " records that verifier as ",
           ConfigLib.verifierContractName(deployment.verifiers[i].contractName)
+        )
+      );
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  //  deployment record: a pricedTokens adapter address must be in it
+  // --------------------------------------------------------------------------
+
+  /// @notice True when the deployment record has the address `adapter`, recorded for `token`.
+  function isRecordedAdapter(
+    Types.Deployment memory deployment,
+    address token,
+    address adapter
+  ) internal pure returns (bool) {
+    for (uint256 i = 0; i < deployment.priceAdapters.length; ++i) {
+      if (deployment.priceAdapters[i].addr == adapter && deployment.priceAdapters[i].args.token == token) return true;
+    }
+    return false;
+  }
+
+  /// @notice Requires each declared adapter address to be in the deployment record, recorded for
+  ///         the same token.
+  function requireRecordedAdapters(
+    Types.Deployment memory deployment,
+    PricedToken[] memory priced
+  ) internal pure {
+    for (uint256 i = 0; i < priced.length; ++i) {
+      require(
+        isRecordedAdapter(deployment, priced[i].token, priced[i].adapter),
+        string.concat(
+          "BpsConfigLib: pricedTokens adapter ",
+          vm.toString(priced[i].adapter),
+          " is not recorded for token ",
+          vm.toString(priced[i].token),
+          " in ",
+          ConfigLib.deploymentPath(deployment.aliasName),
+          " priceAdapters[] - list an adapter make deploy-price-adapter recorded for that token"
         )
       );
     }

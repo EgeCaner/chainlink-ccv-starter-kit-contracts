@@ -16,8 +16,9 @@ import {console2} from "forge-std/console2.sol";
 ///         committee for it, no two lanes declare the same direction, a bidirectional
 ///         pair agrees on the tag and mirrors its selectors, every recorded resolver used
 ///         the repo-wide resolverSalt, every verifier and resolver roles entry names a
-///         non-zero feeAggregator, every pricedTokens entry is well formed and on a bps
-///         verifier). One [PASS]/[FAIL] line per file, no RPC.
+///         non-zero feeAggregator, every pricedTokens entry is well formed, on a bps
+///         verifier, and its adapter address is in the deployment record). One
+///         [PASS]/[FAIL] line per file, no RPC.
 /// @dev The action scripts parse lazily — a broken file surfaces only when the first
 ///      script touches it, possibly mid-ceremony. This runs the same parses up front.
 ///
@@ -101,23 +102,50 @@ contract BpsConfigLoader {
     BpsConfigLib.LaneBpsFee memory lane = BpsConfigLib.readLaneBpsFeeByPath(path);
     declared = BpsConfigLib.isDeclared(lane.fee);
     if (declared) {
-      BpsConfigLib.requireBpsTargetIfDeclared(lane.sourceAlias, lane.versionTag, string.concat("lane ", lane.laneName));
+      BpsConfigLib.requireBpsTargetIfDeclared(
+        ConfigLib.readDeploymentOrEmpty(lane.sourceAlias), lane.versionTag, string.concat("lane ", lane.laneName)
+      );
     }
   }
 
-  /// @notice Each verifier entry's `requireAllTokensPriced` and `pricedTokens` (shape
-  ///         enforced by the loader), same target rule.
+  /// @notice Checks the operator file at `path` against the chain's deployment record,
+  ///         or against an empty record when the chain has none yet. The record is read
+  ///         only when an entry declares `requireAllTokensPriced` or `pricedTokens`.
   function checkOperator(
     string calldata path,
     string calldata aliasName
   ) external view {
     BpsConfigLib.VerifierBpsPolicy[] memory policies = BpsConfigLib.readVerifierPoliciesByPath(path);
     for (uint256 i = 0; i < policies.length; ++i) {
+      if (policies[i].requireAllTokensPriced || policies[i].pricedTokens.length != 0) {
+        _checkPolicies(policies, ConfigLib.readDeploymentOrEmpty(aliasName));
+        return;
+      }
+    }
+  }
+
+  /// @notice Checks the operator file at `path` against `deployment`.
+  function checkOperatorAgainst(
+    string calldata path,
+    Types.Deployment calldata deployment
+  ) external view {
+    _checkPolicies(BpsConfigLib.readVerifierPoliciesByPath(path), deployment);
+  }
+
+  /// @dev Each verifier entry's `requireAllTokensPriced` and `pricedTokens` (shape
+  ///      enforced by the loader), same target rule. Each `pricedTokens` adapter address
+  ///      must be in `deployment`, recorded for the same token.
+  function _checkPolicies(
+    BpsConfigLib.VerifierBpsPolicy[] memory policies,
+    Types.Deployment memory deployment
+  ) private pure {
+    for (uint256 i = 0; i < policies.length; ++i) {
       if (policies[i].requireAllTokensPriced) {
-        BpsConfigLib.requireBpsTargetIfDeclared(aliasName, policies[i].versionTag, "requireAllTokensPriced");
+        BpsConfigLib.requireBpsTargetIfDeclared(deployment, policies[i].versionTag, "requireAllTokensPriced");
       }
       if (policies[i].pricedTokens.length != 0) {
-        BpsConfigLib.requireBpsTargetIfDeclared(aliasName, policies[i].versionTag, "pricedTokens");
+        BpsConfigLib.requireBpsTargetIfDeclared(deployment, policies[i].versionTag, "pricedTokens");
+        BpsConfigLib.requireRecordedAdapters(deployment, policies[i].pricedTokens);
       }
     }
   }
@@ -236,6 +264,7 @@ contract ValidateConfig is Script {
           );
         } else if (bytes(zeroFeeAggregators).length != 0) {
           _pass(rel, string.concat("WARN zero ", zeroFeeAggregators, ", waived by ALLOW_ZERO_FEE_AGGREGATOR"));
+          _checkOperatorBps(rel, paths[i], aliasName);
         } else {
           _pass(rel, "");
           _checkOperatorBps(rel, paths[i], aliasName);
