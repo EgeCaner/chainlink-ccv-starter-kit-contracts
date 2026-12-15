@@ -264,18 +264,34 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     vm.removeFile(lanePath);
   }
 
+  /// @dev Asserts the batch holds exactly one pause call per entry of `targets`, in order,
+  ///      and removes it.
+  function _assertPausesOf(
+    string memory batch,
+    address[] memory targets
+  ) internal {
+    assertTrue(vm.exists(batch), "batch written");
+    string memory json = vm.readFile(batch);
+    for (uint256 i = 0; i < targets.length; ++i) {
+      string memory key = string.concat(".transactions[", vm.toString(i), "].to");
+      assertEq(vm.parseJsonAddress(json, key), targets[i], "pause target");
+    }
+    assertFalse(
+      vm.keyExistsJson(json, string.concat(".transactions[", vm.toString(targets.length), "]")), "no extra call"
+    );
+    vm.removeFile(batch);
+  }
+
   function _assertSinglePauseOf(
     string memory batch,
     address target
   ) internal {
-    assertTrue(vm.exists(batch), "batch written");
-    string memory json = vm.readFile(batch);
-    assertEq(vm.parseJsonAddress(json, ".transactions[0].to"), target, "pause targets the routed verifier");
-    assertFalse(vm.keyExistsJson(json, ".transactions[1]"), "exactly one call");
-    vm.removeFile(batch);
+    address[] memory targets = new address[](1);
+    targets[0] = target;
+    _assertPausesOf(batch, targets);
   }
 
-  function test_run_rotation_pausesRoutedNotDeclared() public {
+  function test_run_rotation_pausesRoutedAndDeclared() public {
     Types.Deployment memory deployment = _rotationDeployment();
     _configureDestOn(verifier, ROUTER);
     _configureDestOn(verifierV2, ROUTER);
@@ -283,7 +299,10 @@ contract PauseLaneTest is CommitteeVerifierSetup {
 
     string memory batch = _runPause("rotation-both-live", VERSION_TAG_V2, deployment);
 
-    _assertSinglePauseOf(batch, address(verifier));
+    address[] memory targets = new address[](2);
+    targets[0] = address(verifier);
+    targets[1] = address(verifierV2);
+    _assertPausesOf(batch, targets);
   }
 
   function test_run_rotation_declaredUnconfigured_stillPausesRouted() public {
@@ -296,7 +315,7 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     _assertSinglePauseOf(batch, address(verifier));
   }
 
-  function test_run_rotation_routedAlreadyPaused_stagesNothing() public {
+  function test_run_rotation_routedAlreadyPaused_pausesDeclared() public {
     Types.Deployment memory deployment = _rotationDeployment();
     _configureDestOn(verifier, address(0));
     _configureDestOn(verifierV2, ROUTER);
@@ -304,14 +323,31 @@ contract PauseLaneTest is CommitteeVerifierSetup {
 
     string memory batch = _runPause("rotation-routed-paused", VERSION_TAG_V2, deployment);
 
-    assertFalse(vm.exists(batch), "routed verifier already paused: nothing staged");
+    _assertSinglePauseOf(batch, address(verifierV2));
   }
 
-  function test_run_noRoute_stagesNothing() public {
+  function test_run_rotation_bothPaused_stagesNothing() public {
+    Types.Deployment memory deployment = _rotationDeployment();
+    _configureDestOn(verifier, address(0));
+    _configureDestOn(verifierV2, address(0));
+    _routeDestTo(address(verifier));
+
+    string memory batch = _runPause("rotation-both-paused", VERSION_TAG_V2, deployment);
+
+    assertFalse(vm.exists(batch), "both verifiers already paused: nothing staged");
+  }
+
+  function test_run_noRoute_pausesDeclared() public {
     _configureDestOn(verifier, ROUTER);
 
     string memory batch = _runPause("no-route", VERSION_TAG, _fixtureDeployment("zz-scratch-src-chain"));
 
-    assertFalse(vm.exists(batch), "no outbound route: nothing staged");
+    _assertSinglePauseOf(batch, address(verifier));
+  }
+
+  function test_run_noRoute_declaredUnconfigured_stagesNothing() public {
+    string memory batch = _runPause("no-route-unconfigured", VERSION_TAG, _fixtureDeployment("zz-scratch-src-chain"));
+
+    assertFalse(vm.exists(batch), "no route and declared never configured: nothing staged");
   }
 }
