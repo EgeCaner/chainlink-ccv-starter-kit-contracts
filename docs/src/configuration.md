@@ -181,8 +181,8 @@ The scripts encode the block into the FinalityCodec `bytes4` the verifier stores
 never set one of the codec's reserved bits 17-31. Drift output prints both the hex and
 its reading in words, so a value set by other tooling is legible too. The block has no
 field for a reserved bit, so both commands stop at an on-chain value that sets one:
-`make snapshot` refuses to record it, and `make set-finality-config` refuses to overwrite
-it unless `ALLOW_CLEAR_RESERVED_FINALITY_BITS=true`.
+`make snapshot` refuses to record it unless `ALLOW_DROP_RESERVED_FINALITY_BITS=true`, and
+`make set-finality-config` refuses to overwrite it unless `ALLOW_CLEAR_RESERVED_FINALITY_BITS=true`.
 
 The cap is enforced on the **source**, at quote time: a disallowed finality fails in the
 verifier's `getFee`; the inbound path never looks at finality. And it applies per

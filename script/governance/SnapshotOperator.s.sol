@@ -48,7 +48,17 @@ import {console2} from "forge-std/console2.sol";
 ///   forge script script/governance/SnapshotOperator.s.sol --sig "run(string)" sepolia --rpc-url $SEPOLIA_RPC_URL
 contract SnapshotOperator is BaseScript {
   string public constant RESERVED_BITS_ERROR =
-    " sets reserved bits 17-31; the allowedFinality config block cannot express them, so the snapshot would drop them";
+    "SnapshotOperator: on-chain allowedFinality sets reserved bits 17-31; the allowedFinality config block cannot express them, so the snapshot would drop them (set ALLOW_DROP_RESERVED_FINALITY_BITS=true to record the safe flag and depth without them):";
+
+  /// @notice Waives the reserved-bits check in `snapshot`.
+  bool public allowDropReservedBits;
+
+  /// @notice Sets the waiver directly, for tests and callers that never reach `run()`.
+  function setAllowDropReservedBits(
+    bool allowed
+  ) external {
+    allowDropReservedBits = allowed;
+  }
 
   function run(
     string calldata chainAlias
@@ -72,6 +82,7 @@ contract SnapshotOperator is BaseScript {
     string memory existing = ConfigLib.operatorPath(chainAlias);
     Types.OperatorConfig memory declared;
     if (vm.exists(existing)) declared = ConfigLib.readOperatorByPath(existing);
+    allowDropReservedBits = vm.envOr("ALLOW_DROP_RESERVED_FINALITY_BITS", false);
 
     Types.OperatorConfig memory operator = snapshot(deployment, declared.priceAdapters);
     BpsConfigLib.VerifierBpsPolicy[] memory policies = snapshotBpsPolicies(deployment);
@@ -168,20 +179,35 @@ contract SnapshotOperator is BaseScript {
     operator.priceAdapters = snapshotPriceAdapters(deployment, declaredAdapters);
 
     operator.verifiers = new Types.VerifierConfig[](deployment.verifiers.length);
+    string memory reservedBitsVerifiers;
     for (uint256 i = 0; i < deployment.verifiers.length; ++i) {
       CommitteeVerifier verifier = CommitteeVerifier(deployment.verifiers[i].addr);
       CommitteeVerifier.DynamicConfig memory dynamicConfig = verifier.getDynamicConfig();
       bytes4 finality = verifier.getAllowedFinalityConfig();
-      require(
-        !FinalityConfigLib.hasReservedBits(finality),
-        string.concat(
-          "SnapshotOperator: verifier ",
-          ConfigLib.tagToString(deployment.verifiers[i].versionTag),
-          " on-chain allowedFinality ",
-          ConfigLib.tagToString(finality),
-          RESERVED_BITS_ERROR
-        )
-      );
+      if (FinalityConfigLib.hasReservedBits(finality)) {
+        string memory tag = ConfigLib.tagToString(deployment.verifiers[i].versionTag);
+        string memory value = ConfigLib.tagToString(finality);
+        reservedBitsVerifiers = string.concat(
+          reservedBitsVerifiers,
+          bytes(reservedBitsVerifiers).length == 0 ? "" : ",",
+          " verifier ",
+          tag,
+          " (",
+          value,
+          ")"
+        );
+        if (allowDropReservedBits) {
+          console2.log(
+            string.concat(
+              "  WARN verifier ",
+              tag,
+              " allowedFinality ",
+              value,
+              " sets reserved bits 17-31; recorded without them, waived by ALLOW_DROP_RESERVED_FINALITY_BITS"
+            )
+          );
+        }
+      }
       operator.verifiers[i].versionTag = deployment.verifiers[i].versionTag;
       operator.verifiers[i].allowedFinality = FinalityConfigLib.decode(finality);
       operator.verifiers[i].storageLocations = verifier.getStorageLocations();
@@ -192,6 +218,10 @@ contract SnapshotOperator is BaseScript {
         feeAggregator: dynamicConfig.feeAggregator
       });
     }
+    require(
+      allowDropReservedBits || bytes(reservedBitsVerifiers).length == 0,
+      string.concat(RESERVED_BITS_ERROR, reservedBitsVerifiers)
+    );
 
     VersionedVerifierResolver resolver = VersionedVerifierResolver(deployment.resolver);
     operator.resolver.roles.owner = resolver.owner();
