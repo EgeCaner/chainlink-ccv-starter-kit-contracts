@@ -183,7 +183,7 @@ contract ValidateConfig is Script {
 
     _checkOperatorFile();
     _checkChains();
-    _checkOperator();
+    _checkOperator(_realJsonFiles(OPERATOR_DIR));
     _checkLanes();
     _checkDeployments();
 
@@ -245,8 +245,25 @@ contract ValidateConfig is Script {
     }
   }
 
-  function _checkOperator() private {
-    string[] memory paths = _realJsonFiles(OPERATOR_DIR);
+  /// @notice The operator-file check alone, on the files the caller supplies, with the
+  ///         zero-feeAggregator waiver on or off.
+  /// @dev Reverts `ValidationFailed` like `run()` when any file fails.
+  function checkOperator(
+    string[] memory paths,
+    bool allowZeroFeeAggregator
+  ) external {
+    s_loader = new ConfigLoader();
+    vm.allowCheatcodes(address(s_loader));
+    s_bpsLoader = new BpsConfigLoader();
+    vm.allowCheatcodes(address(s_bpsLoader));
+    s_allowZeroFeeAggregator = allowZeroFeeAggregator;
+    _checkOperator(paths);
+    if (s_failures > 0) revert ValidationFailed(s_failures);
+  }
+
+  function _checkOperator(
+    string[] memory paths
+  ) private {
     for (uint256 i = 0; i < paths.length; ++i) {
       string memory aliasName = _basename(paths[i]);
       string memory rel = string.concat(OPERATOR_DIR, aliasName, ".json");
