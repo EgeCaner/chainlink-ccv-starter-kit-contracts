@@ -64,6 +64,10 @@ when the chain matches both: every configure script refuses to run until one fil
 removed, so re-applying cannot clear it. See
 [one file per directed lane](configure.md#one-file-per-directed-lane).
 
+A lane touching this chain whose selector does not match the chain file its alias names,
+or whose chain file is missing, is reported as drift too: every configure script refuses
+to run until the lane file is fixed.
+
 Exit codes: **0** clean, **1** drift, **2** RPC unreachable or another failure.
 
 A run that cannot complete — an unreachable RPC, an RPC pointing at a different chain

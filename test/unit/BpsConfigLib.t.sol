@@ -14,6 +14,12 @@ contract BpsConfigHarness {
     return BpsConfigLib.readLaneBpsFeeByPath(path);
   }
 
+  function readLanes(
+    string[] calldata paths
+  ) external view returns (BpsConfigLib.LaneBpsFee[] memory) {
+    return BpsConfigLib.readLaneBpsFeesByPaths(paths);
+  }
+
   function readPolicies(
     string calldata path
   ) external view returns (BpsConfigLib.VerifierBpsPolicy[] memory) {
@@ -57,6 +63,21 @@ contract BpsConfigLibTest is Test {
     assertEq(lane.destSelector, 10344971235874465080);
     assertEq(lane.versionTag, TAG);
     assertFalse(BpsConfigLib.isDeclared(lane.fee), "absent block is the contract default");
+  }
+
+  /// @dev Committed fixture config/operator/lanes/zz-scratch-lane-selector-mismatch.json:
+  ///      its dest selector is not the one in its dest alias's chain file.
+  function test_lanes_revertOnSelectorMismatch() public {
+    string[] memory paths = new string[](1);
+    paths[0] = "config/operator/lanes/zz-scratch-lane-selector-mismatch.json";
+    vm.expectRevert(
+      bytes(
+        "ConfigLib: lane zz-scratch-lane-selector-mismatch dest chainSelector does not match config/chains/zz-scratch-lane-dest.json - the chain file is API-synced; fix the lane"
+      )
+    );
+    // the expected revert is the assertion; the call returns no value
+    // forge-lint: disable-next-line(unused-return)
+    harness.readLanes(paths);
   }
 
   function test_lane_parsesTheBlock() public {
