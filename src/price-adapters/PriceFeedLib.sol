@@ -54,8 +54,9 @@ library PriceFeedLib {
     // forge-lint: disable-next-line(unused-return)
     (, int256 answer, uint256 startedAt,,) = sequencerUptimeFeed.latestRoundData();
     if (answer != 0 || startedAt == 0) revert SequencerDown();
-    uint256 timeSinceUp = block.timestamp - startedAt;
-    // the grace period is measured against block time by design
+    // the grace period is measured against block time by design; a startedAt ahead of it counts as just up
+    // forge-lint: disable-next-line(block-timestamp)
+    uint256 timeSinceUp = block.timestamp > startedAt ? block.timestamp - startedAt : 0;
     // forge-lint: disable-next-line(block-timestamp)
     if (timeSinceUp <= gracePeriod) revert SequencerGracePeriodNotOver(timeSinceUp, gracePeriod);
   }
@@ -72,9 +73,11 @@ library PriceFeedLib {
     (, int256 rawAnswer,, uint256 updatedAt,) = feed.latestRoundData();
     if (rawAnswer <= 0) revert NonPositivePrice(address(feed), rawAnswer);
     // updatedAt == 0 means "no data yet" and is treated as stale.
-    // staleness is measured against block time by design
+    // staleness is measured against block time by design; an updatedAt ahead of it counts as age 0
     // forge-lint: disable-next-line(block-timestamp)
-    if (updatedAt == 0 || block.timestamp - updatedAt > maxStaleness) {
+    uint256 age = block.timestamp > updatedAt ? block.timestamp - updatedAt : 0;
+    // forge-lint: disable-next-line(block-timestamp)
+    if (updatedAt == 0 || age > maxStaleness) {
       revert StalePrice(address(feed), updatedAt, maxStaleness);
     }
     // casting to 'uint256' is safe because a non-positive answer reverts above
