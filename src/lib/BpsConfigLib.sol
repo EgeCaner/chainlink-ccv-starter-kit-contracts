@@ -49,8 +49,8 @@ library BpsConfigLib {
     return readLaneBpsFeesByPaths(ConfigLib.listLanes());
   }
 
-  /// @notice `readLaneBpsFees` without the chain-file check. For DriftCheck, which
-  ///         reports a selector mismatch as drift.
+  /// @notice `readLaneBpsFees` without the chain-file and same-direction checks. For
+  ///         DriftCheck, which reports both as drift.
   function readLaneBpsFeesUnchecked() internal view returns (LaneBpsFee[] memory fees) {
     string[] memory paths = ConfigLib.listLanes();
     fees = new LaneBpsFee[](paths.length);
@@ -60,15 +60,16 @@ library BpsConfigLib {
   }
 
   /// @notice The bps fee policy of each lane at `paths`, each lane checked with
-  ///         `ConfigLib.requireLaneMatchesChains`.
+  ///         `ConfigLib.requireLaneMatchesChains`. Reverts when two files declare the
+  ///         same direction (see `ConfigLib.requireUniqueDirections`).
   function readLaneBpsFeesByPaths(
     string[] memory paths
   ) internal view returns (LaneBpsFee[] memory fees) {
+    Types.LaneConfig[] memory lanes = ConfigLib.readLanesByPaths(paths);
+    ConfigLib.requireUniqueDirections(lanes, paths);
     fees = new LaneBpsFee[](paths.length);
     for (uint256 i = 0; i < paths.length; ++i) {
-      Types.LaneConfig memory lane = ConfigLib.readLaneByPath(paths[i]);
-      ConfigLib.requireLaneMatchesChains(lane);
-      fees[i] = _laneBpsFee(lane, paths[i]);
+      fees[i] = _laneBpsFee(lanes[i], paths[i]);
     }
   }
 
