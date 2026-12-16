@@ -122,7 +122,8 @@ gate() {
 if grep -qx rmn <<< "$CHANGED_KEYS"; then
     BOUND_TAGS=""
     if [ -f "$DEPLOYMENT_PATH" ]; then
-        BOUND_TAGS="$(jq -r --arg old "$(jq -r '.rmn' "$CONFIG_PATH")" \
+        OLD_RMN="$(jq -r '.rmn' "$CONFIG_PATH")" || fail "read the config rmn"
+        BOUND_TAGS="$(jq -r --arg old "$OLD_RMN" \
             '[.verifiers[]? | select((.args.rmn // "" | ascii_downcase) == ($old | ascii_downcase))
               | .versionTag] | join(", ")' "$DEPLOYMENT_PATH")" || {
             echo "  ERROR $NAME: could not read $DEPLOYMENT_PATH" >&2
