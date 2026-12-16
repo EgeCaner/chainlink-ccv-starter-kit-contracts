@@ -21,7 +21,14 @@ ccip_api_base() {
     while [ "${base%/}" != "$base" ]; do base="${base%/}"; done
     local re='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$'
     if ! [[ "$base" =~ $re ]]; then
-        echo "[ccip-api] BAD_API_BASE: CCIP_API_BASE='${CCIP_API_BASE:-}' is not an https:// URL of the form https://host[:port][/path] (no credentials, query or fragment). The API is the source of router and rmn, so cleartext or odd URLs are refused." >&2
+        local why="is not of the form https://host[:port][/path]"
+        case "$base" in
+            *@*) why="contains credentials (@)" ;;
+            *'?'* | *'#'*) why="contains a query or fragment" ;;
+            https://*) ;;
+            *) why="is not an https:// URL" ;;
+        esac
+        echo "[ccip-api] BAD_API_BASE: CCIP_API_BASE ${why}; its value is not printed. It must be https://host[:port][/path] (no credentials, query or fragment). The API is the source of router and rmn, so cleartext or odd URLs are refused." >&2
         return 3
     fi
     if [ "$base" != "$CCIP_API_DEFAULT_BASE" ]; then

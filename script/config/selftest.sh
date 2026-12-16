@@ -435,6 +435,17 @@ rc=$?
 check "source exits 3" "$rc" "3"
 check "curl never called" "$(curl_called)" "no"
 
+echo "api: a refused base never echoes its value"
+for bad in "https://user:s3cr3t-L10@mirror.example/v2" "https://mirror.example/v2?key=s3cr3t-L10" "http://mirror.example/v2#s3cr3t-L10"; do
+    rm -f "$CURL_LOG"
+    out="$(CCIP_API_BASE="$bad" src 1111)"
+    rc=$?
+    check "'${bad%%s3cr3t*}…': source exits 3" "$rc" "3"
+    check "'${bad%%s3cr3t*}…': names BAD_API_BASE" "$(echo "$out" | grep -c BAD_API_BASE)" "1"
+    check "'${bad%%s3cr3t*}…': secret not in output" "$(echo "$out" | grep -c s3cr3t-L10)" "0"
+    check "'${bad%%s3cr3t*}…': curl never called" "$(curl_called)" "no"
+done
+
 echo "api: the default base is quiet and the request is pinned to https"
 rm -f "$CURL_LOG"
 out="$(src 1111)"
