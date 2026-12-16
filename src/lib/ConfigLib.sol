@@ -305,8 +305,7 @@ library ConfigLib {
   }
 
   /// @notice Returns the file paths of every real lane config (skips `_template`,
-  ///         `*.example.json` and `zz-scratch-*` test fixtures). Feed each path to
-  ///         `readLaneByPath`.
+  ///         `*.example.json` and `zz-scratch-*` test fixtures).
   /// @dev For callers that need "every lane touching chain X" — they filter on
   ///      `lane.source`/`lane.dest`. To fetch a single known lane, use `readLane`.
   /// @dev Sorted before returning. `vm.readDir` order is filesystem-dependent, and the
@@ -408,7 +407,7 @@ library ConfigLib {
     string memory side
   ) internal view {
     string memory path = chainPath(endpoint.aliasName);
-    require(vm.exists(path), string.concat("ConfigLib: no chain config at ", path));
+    require(vm.exists(path), string.concat("ConfigLib: lane ", laneName, " ", side, " has no chain config at ", path));
     require(
       readChainByPath(path).chainSelector == endpoint.chainSelector,
       string.concat(

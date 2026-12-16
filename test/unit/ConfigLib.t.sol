@@ -660,7 +660,7 @@ contract ConfigLibTest is Test {
     _expectLanesRevert(
       "dest-missing",
       _selectorLaneJson("dest-missing", LANE_SRC, "1001", "zz-scratch-lane-nowhere", "1002"),
-      "ConfigLib: no chain config at config/chains/zz-scratch-lane-nowhere.json"
+      "ConfigLib: lane dest-missing dest has no chain config at config/chains/zz-scratch-lane-nowhere.json"
     );
   }
 

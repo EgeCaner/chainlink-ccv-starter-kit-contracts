@@ -121,6 +121,9 @@ Runs three legs and aggregates the worst result:
    `versionTag`, that the destination verifier's own immutable tag matches, and the signer
    set keyed by the source selector.
 
+`runSource` and `runDest` also check selector agreement first: on a mismatch they report
+it and stop before reading the chain.
+
 Same exit codes as drift, so one CI shape covers both.
 
 `router = 0` is reported as a NOTE, not a mismatch. It is the legitimate paused state.
