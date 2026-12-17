@@ -67,9 +67,9 @@ import {console2} from "forge-std/console2.sol";
 ///      with no on-chain getter, and `sync-ccip-config.sh` rewrites the config side from
 ///      the CCIP API, so the record is the only place the two can be compared.
 ///
-/// @dev A recorded BpsFeeCommitteeVerifier gets one more pass, `checkBpsFees`, over the
-///      settings only it has. It is separate from `checkAll` and reads nothing for a
-///      stock verifier, so the standard path is unchanged.
+/// @dev Every recorded verifier gets one more pass, `checkBpsFees`: its kind is read from
+///      the chain, and a BpsFeeCommitteeVerifier's own settings are compared. It is separate
+///      from `checkAll`, so the standard path is unchanged.
 ///
 /// @dev Recorded price adapters get `checkPriceAdapters`: each adapter's immutables read
 ///      back on-chain vs the args the record says it was built from. The operator file's
@@ -95,7 +95,7 @@ contract DriftCheck is Script {
     console2.log("  lanes considered:", lanes.length);
 
     uint256 drift = checkAll(deployment, chainConfig, operator, lanes);
-    // A no-op unless the record holds a BpsFeeCommitteeVerifier.
+    // Reads every recorded verifier's kind; bps settings are compared only on a BpsFeeCommitteeVerifier.
     drift += checkBpsFees(deployment, BpsConfigLib.readLaneBpsFees(), BpsConfigLib.readVerifierPolicies(chainAlias));
     // A no-op unless the record holds price adapters.
     drift += checkPriceAdapters(deployment);

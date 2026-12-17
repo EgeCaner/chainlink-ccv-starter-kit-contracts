@@ -26,6 +26,7 @@ library PriceAdapterLib {
     address adapter
   ) internal view returns (bool known, Types.PriceAdapterConfig memory c) {
     Types.PriceAdapterConfig memory none;
+    // forge-lint: disable-next-line(boolean-cst)
     if (adapter.code.length == 0) return (false, none);
     bool ok;
     (ok, c.rateFeed) = _readAddress(adapter, WstETHUSDL2PriceAdapter(adapter).RATE_FEED.selector, true);
@@ -38,16 +39,21 @@ library PriceAdapterLib {
       (ok, c.sequencerUptimeFeed) =
         _readAddress(adapter, WstETHUSDL2PriceAdapter(adapter).SEQUENCER_UPTIME_FEED.selector, ok);
       (ok, c.gracePeriod) = _readUint(adapter, WstETHUSDL2PriceAdapter(adapter).GRACE_PERIOD.selector, ok);
+      // forge-lint: disable-next-line(boolean-cst)
       if (!ok) return (false, none);
+      // forge-lint: disable-next-line(boolean-cst)
       return (true, c);
     }
     c.rateFeed = address(0);
     (ok, c.usdMaxStaleness) = _readUint(adapter, WstETHUSDPriceAdapter(adapter).MAX_STALENESS.selector, true);
+    // forge-lint: disable-next-line(boolean-cst)
     if (!ok) return (false, none);
     c.contractName = ConfigLib.L1_PRICE_ADAPTER;
     (ok, c.token) = _readAddress(adapter, WstETHUSDPriceAdapter(adapter).TOKEN.selector, ok);
     (ok, c.usdFeed) = _readAddress(adapter, WstETHUSDPriceAdapter(adapter).USD_FEED.selector, ok);
+    // forge-lint: disable-next-line(boolean-cst)
     if (!ok) return (false, none);
+    // forge-lint: disable-next-line(boolean-cst)
     return (true, c);
   }
 
@@ -57,9 +63,12 @@ library PriceAdapterLib {
     bytes4 selector,
     bool ok
   ) private view returns (bool, uint256) {
+    // forge-lint: disable-next-line(boolean-cst)
     if (!ok) return (false, 0);
     (bool success, bytes memory ret) = adapter.staticcall(abi.encodeWithSelector(selector));
+    // forge-lint: disable-next-line(boolean-cst)
     if (!success || ret.length != 32) return (false, 0);
+    // forge-lint: disable-next-line(boolean-cst)
     return (true, abi.decode(ret, (uint256)));
   }
 
@@ -70,9 +79,10 @@ library PriceAdapterLib {
     bool ok
   ) private view returns (bool, address) {
     (bool readOk, uint256 word) = _readUint(adapter, selector, ok);
+    // forge-lint: disable-next-line(boolean-cst)
     if (!readOk || word >> 160 != 0) return (false, address(0));
     // casting to 'uint160' is safe because the upper 96 bits were checked to be zero
-    // forge-lint: disable-next-line(unsafe-typecast)
+    // forge-lint: disable-next-line(unsafe-typecast, boolean-cst)
     return (true, address(uint160(word)));
   }
 
