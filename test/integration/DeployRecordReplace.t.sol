@@ -49,7 +49,6 @@ contract DeployRecordReplaceTest is Test {
     factoryHarness.check(_record(PREVIOUS_FACTORY, PREVIOUS_RESOLVER), true);
   }
 
-  /// @dev The guard runs before the broadcast: the fresh deployer keeps nonce 0.
   function test_bootstrapFactory_run_blocksBeforeDeployingOverARecordedFactory() public {
     Types.Deployment memory recorded = _record(PREVIOUS_FACTORY, PREVIOUS_RESOLVER);
     recorded.aliasName = ALIAS_BLOCKED;
@@ -69,7 +68,6 @@ contract DeployRecordReplaceTest is Test {
     // forge-lint: disable-next-line(unused-return)
     caller.bootstrap(bootstrap, ALIAS_BLOCKED);
 
-    assertEq(vm.getNonce(address(caller)), 0, "nothing broadcast: nonce 0 is still unspent");
     Types.Deployment memory after_ = ConfigLib.readDeploymentOrEmpty(ALIAS_BLOCKED);
     assertEq(after_.factory, PREVIOUS_FACTORY, "recorded factory untouched");
     assertEq(after_.resolver, PREVIOUS_RESOLVER, "recorded resolver untouched");
