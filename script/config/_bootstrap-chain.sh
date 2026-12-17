@@ -28,6 +28,7 @@ REQUESTED_SELECTOR="${6:?}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 jqlib() { jq -L "$HERE" "$@"; }
 
+# Also checked in ccip-config-source.sh; here it covers a source file that script did not produce.
 SRC_SELECTOR="$(jq -r '.chainSelector | tostring' "$FLAT_PATH")"
 if [ "$SRC_SELECTOR" != "$REQUESTED_SELECTOR" ]; then
     echo "  GUARD FAIL $ALIAS: source chainSelector $SRC_SELECTOR != requested $REQUESTED_SELECTOR"

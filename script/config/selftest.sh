@@ -115,6 +115,7 @@ rc=$?
 check "non-zero exit" "$([ "$rc" -ne 0 ] && echo yes || echo no)" "yes"
 check "reports GUARD FAIL" "$(echo "$out" | grep -c 'GUARD FAIL')" "1"
 check "no file created" "$([ -f "$TMP/config/chains/mismatch.json" ] && echo yes || echo no)" "no"
+rm -f "$TMP/config/chains/mismatch.json"
 
 echo "bootstrap: source fails — must not leave a partial file"
 run bootstrap missing 9999 > /dev/null 2>&1
