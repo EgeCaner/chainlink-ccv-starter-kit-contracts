@@ -18,6 +18,8 @@ are always **0** clean, **1** finding, **2** could not run.
 | error / symptom | meaning | fix |
 |---|---|---|
 | `BootstrapFactory: deployer nonce != 0` | factory is not this account's first tx on the chain | use a fresh deployer at nonce 0, or accept a non-parity factory address on this chain only |
+| `BootstrapFactory: a factory is already recorded` | `config/deployments/<alias>.json` already names a factory | keep the recorded factory; to deploy a new one on purpose, set `ALLOW_FACTORY_REPLACE=true` |
+| `DeployResolver: a resolver is already recorded` | `config/deployments/<alias>.json` already names a resolver | keep the recorded resolver; to deploy a new one on purpose, set `ALLOW_RESOLVER_REPLACE=true` |
 | `DeployResolver: deployed address != predicted` | initcode differed (wrong profile, unpinned deps, different machine paths with metadata hash) | `npm ci`, default profile (`forge build`), confirm `bytecode_hash = "none"` |
 | `DeployVerifier: rmn must be non-zero` | chain config has zero or missing RMN | fix `config/chains/<alias>.json`; re-sync from CCIP API if needed |
 | `DeployResolver: resolver.roles.owner unset` | the operator file's `resolver.roles` entry has no owner | set it before deploy — see [Deploying §2](deploy.md#2-deploy-the-resolver) |
