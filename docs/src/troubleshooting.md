@@ -24,7 +24,7 @@ are always **0** clean, **1** finding, **2** could not run.
 | `DeployVerifier: rmn must be non-zero` | chain config has zero or missing RMN | fix `config/chains/<alias>.json`; re-sync from CCIP API if needed |
 | `DeployResolver: resolver.roles.owner unset` | the operator file's `resolver.roles` entry has no owner | set it before deploy — see [Deploying §2](deploy.md#2-deploy-the-resolver) |
 | `DeployVerifier: verifier.owner role unset` (or storageLocationsAdmin / feeAggregator) | no `verifiers[]` entry for this tag in the operator file | add the entry **before** deploy — see [Deploying §3](deploy.md#3-deploy-the-verifier) |
-| resolver addresses differ across chains | factory or initcode diverged | stop; do not configure on top — redeploy from a known-good build on the diverged chain |
+| resolver addresses differ across chains | factory or initcode diverged | stop; do not configure on top — redeploy from a known-good build on the diverged chain, with `ALLOW_FACTORY_REPLACE=true` / `ALLOW_RESOLVER_REPLACE=true` for the block you replace |
 | `deploy-verifier` for a tag already deployed on that chain | record already has the tag | **`DeployVerifier: versionTag … already recorded`** — intended rotation: `ALLOW_TAG_REPLACE=true`; otherwise use a new tag |
 | broadcast reported a failed tx, later steps say **`no code at …`** | the record was written during simulation, before the tx failed | check the explorer, then delete the stale block from `config/deployments/<alias>.json` and re-deploy |
 
