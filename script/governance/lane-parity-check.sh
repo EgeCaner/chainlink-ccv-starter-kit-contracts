@@ -30,7 +30,7 @@ run_leg() {
   shift 3
   echo "== [lane-parity-check] leg $leg $banner =="
   local out
-  out="$(forge script "$SCRIPT" --sig "$sig" "$LANE" "$@" 2>&1)"
+  out="$(forge script "$SCRIPT" --tc LaneParityCheck --sig "$sig" "$LANE" "$@" 2>&1)"
   local code=$?
   echo "$out"
   case "$(classify_run "$code" "$out")" in

@@ -21,7 +21,7 @@ RPC_URL="${2:?usage: drift-check.sh <chainAlias> <rpcUrl>}"
 # shellcheck source=script/governance/_check-result.sh
 . "$(dirname "$0")/_check-result.sh"
 
-OUT="$(forge script script/governance/DriftCheck.s.sol \
+OUT="$(forge script script/governance/DriftCheck.s.sol --tc DriftCheck \
   --sig 'run(string)' "$ALIAS" \
   --rpc-url "$RPC_URL" 2>&1)"
 CODE=$?

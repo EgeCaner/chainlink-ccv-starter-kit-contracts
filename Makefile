@@ -310,7 +310,7 @@ validate-config:  ## parse every config/ file + cross-checks (lanes vs chains, o
 
 parity-config:    ## LANE=<name>; config-vs-config only — no RPC | caller=any | mode=n/a
 	@test -n "$(LANE)" || { echo "LANE is required, e.g. make parity-config LANE=sepolia-to-base_sepolia"; exit 2; }
-	forge script script/governance/LaneParityCheck.s.sol --sig "runConfig(string)" $(LANE)
+	forge script script/governance/LaneParityCheck.s.sol --tc LaneParityCheck --sig "runConfig(string)" $(LANE)
 
 parity:           ## LANE=<name> SOURCE_RPC=.. DEST_RPC=..; all three legs; exit 0 clean / 1 mismatch / 2 rpc-unavailable | caller=any | mode=n/a
 	@test -n "$(LANE)"       || { echo "LANE is required, e.g. make parity LANE=sepolia-to-base_sepolia"; exit 2; }

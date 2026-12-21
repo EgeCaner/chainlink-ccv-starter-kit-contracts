@@ -33,6 +33,11 @@ import {console2} from "forge-std/console2.sol";
 ///      RPC/connection failure, a config file that does not load), and a clean run
 ///      returns normally (exit 0).
 ///
+/// @dev `run()` loads every config file before the first check. The checks live in
+///      `DriftChecks` and run on a deployed instance of it, each through
+///      `CheckLib.tryCheck`: a check that reverts (a recorded address holding another
+///      kind of contract) is one drift, and the checks after it still run.
+///
 /// @dev A wrong `--rpc-url` is caught before anything is read: `run()` checks the
 ///      connected chainid against the chain config (`ConfigLib.assertChain`), and that
 ///      revert carries no marker, so the wrapper reports exit 2. Once the chain matches, a
@@ -79,37 +84,25 @@ import {console2} from "forge-std/console2.sol";
 ///      declaration vs the record is `make validate-config`'s job (no RPC needed).
 ///
 /// Usage (direct):
-///   forge script script/governance/DriftCheck.s.sol --sig "run(string)" sepolia --rpc-url $SEPOLIA_RPC_URL
+///   forge script script/governance/DriftCheck.s.sol --tc DriftCheck --sig "run(string)" sepolia --rpc-url $SEPOLIA_RPC_URL
 /// Usage (CI, with exit-code mapping):
 ///   script/governance/drift-check.sh sepolia $SEPOLIA_RPC_URL
-contract DriftCheck is Script {
-  error DriftDetected(uint256 count);
-
-  function run(
-    string calldata chainAlias
-  ) external view {
-    ConfigLib.assertChain(chainAlias);
-    Types.ChainConfig memory chainConfig = ConfigLib.readChain(chainAlias);
-    Types.Deployment memory deployment = ConfigLib.readDeployment(chainAlias);
-    Types.OperatorConfig memory operator = ConfigLib.readOperator(chainAlias);
-    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesAllowingDuplicates();
-
-    console2.log("[DriftCheck] chain:", chainAlias);
-    console2.log("  lanes considered:", lanes.length);
-
-    uint256 drift = checkAll(deployment, chainConfig, operator, lanes);
+contract DriftChecks is Script {
+  /// @notice Everything `run()` reports: `checkAll`, then the bps and price adapter
+  ///         passes. A check that reverts is one drift and the checks after it still run.
+  function checkChain(
+    Types.Deployment memory deployment,
+    Types.ChainConfig memory chainConfig,
+    Types.OperatorConfig memory operator,
+    Types.LaneCommittee[] memory lanes,
+    BpsConfigLib.LaneBpsFee[] memory laneFees,
+    BpsConfigLib.VerifierBpsPolicy[] memory policies
+  ) public view returns (uint256 drift) {
+    drift = checkAll(deployment, chainConfig, operator, lanes);
     // A no-op unless the record holds a BpsFeeCommitteeVerifier.
-    drift += checkBpsFees(deployment, BpsConfigLib.readLaneBpsFees(), BpsConfigLib.readVerifierPolicies(chainAlias));
+    drift += _try("bps fees check", abi.encodeCall(this.checkBpsFees, (deployment, laneFees, policies)));
     // A no-op unless the record holds price adapters.
-    drift += checkPriceAdapters(deployment);
-
-    if (drift > 0) {
-      console2.log("DRIFT_DETECTED total mismatches:", drift);
-    } else {
-      console2.log("[DriftCheck] clean:", chainAlias);
-    }
-    CheckLib.logComplete(drift);
-    if (drift > 0) revert DriftDetected(drift);
+    drift += _try("price adapters check", abi.encodeCall(this.checkPriceAdapters, (deployment)));
   }
 
   function checkAll(
@@ -118,14 +111,24 @@ contract DriftCheck is Script {
     Types.OperatorConfig memory operator,
     Types.LaneCommittee[] memory lanes
   ) public view returns (uint256 drift) {
-    drift += checkReachability(deployment);
-    drift += checkRecordedRmn(deployment, chainConfig);
-    drift += checkRoles(deployment, operator);
-    drift += checkVerifierConfig(deployment, operator);
-    drift += checkResolverImplementations(deployment, operator, lanes);
-    drift += checkLanes(deployment, operator, lanes);
-    drift += checkSignatureConfigs(deployment, operator, lanes);
-    drift += checkLaneDirections(operator, lanes);
+    drift += _try("reachability check", abi.encodeCall(this.checkReachability, (deployment)));
+    drift += _try("recorded rmn check", abi.encodeCall(this.checkRecordedRmn, (deployment, chainConfig)));
+    drift += _try("roles check", abi.encodeCall(this.checkRoles, (deployment, operator)));
+    drift += _try("verifier config check", abi.encodeCall(this.checkVerifierConfig, (deployment, operator)));
+    drift += _try(
+      "resolver implementations check", abi.encodeCall(this.checkResolverImplementations, (deployment, operator, lanes))
+    );
+    drift += _try("lanes check", abi.encodeCall(this.checkLanes, (deployment, operator, lanes)));
+    drift += _try("signature configs check", abi.encodeCall(this.checkSignatureConfigs, (deployment, operator, lanes)));
+    drift += _try("lane directions check", abi.encodeCall(this.checkLaneDirections, (operator, lanes)));
+  }
+
+  /// @dev One check through `CheckLib.tryCheck`, on this contract.
+  function _try(
+    string memory name,
+    bytes memory check
+  ) private view returns (uint256) {
+    return CheckLib.tryCheck(address(this), name, check);
   }
 
   /// @notice Two lane files for the same direction (`ConfigLib.sameDirection`), reported
@@ -810,5 +813,38 @@ contract DriftCheck is Script {
     string memory right
   ) private pure returns (bool) {
     return keccak256(bytes(left)) == keccak256(bytes(right));
+  }
+}
+
+/// @notice The script entry. `run()` loads the config, runs `checkChain` on a deployed
+///         `DriftChecks`, and ends with the `CHECK_COMPLETE` line.
+contract DriftCheck is DriftChecks {
+  error DriftDetected(uint256 count);
+
+  function run(
+    string calldata chainAlias
+  ) external {
+    ConfigLib.assertChain(chainAlias);
+    Types.ChainConfig memory chainConfig = ConfigLib.readChain(chainAlias);
+    Types.Deployment memory deployment = ConfigLib.readDeployment(chainAlias);
+    Types.OperatorConfig memory operator = ConfigLib.readOperator(chainAlias);
+    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesAllowingDuplicates();
+    BpsConfigLib.LaneBpsFee[] memory laneFees = BpsConfigLib.readLaneBpsFees();
+    BpsConfigLib.VerifierBpsPolicy[] memory policies = BpsConfigLib.readVerifierPolicies(chainAlias);
+
+    console2.log("[DriftCheck] chain:", chainAlias);
+    console2.log("  lanes considered:", lanes.length);
+
+    DriftChecks checks = new DriftChecks();
+    vm.allowCheatcodes(address(checks));
+    uint256 drift = checks.checkChain(deployment, chainConfig, operator, lanes, laneFees, policies);
+
+    if (drift > 0) {
+      console2.log("DRIFT_DETECTED total mismatches:", drift);
+    } else {
+      console2.log("[DriftCheck] clean:", chainAlias);
+    }
+    CheckLib.logComplete(drift);
+    if (drift > 0) revert DriftDetected(drift);
   }
 }

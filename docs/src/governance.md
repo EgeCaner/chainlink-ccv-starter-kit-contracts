@@ -71,8 +71,10 @@ than the alias, a missing deployment record — exits 2, never 1, so CI can dist
 "the check broke" from real drift. Both drift and parity verify the connected chainid
 against the chain config before reading anything.
 
-If a run stops after reporting drift, the exit code is still 1 and the last line says
-`INCOMPLETE`: fix what is listed and run it again.
+A check that reverts partway, typically because a recorded address holds another kind of
+contract, is reported as `DRIFT_DETECTED <check> could not finish: <reason>` (exit 1), and
+the checks after it still run. If the run itself stops after reporting drift, the exit code
+is still 1 and the last line says `INCOMPLETE`: fix what is listed and run it again.
 
 Because the chainid has already matched, a recorded verifier, resolver or factory with **no
 code** on that chain is a bad record, not a bad RPC: a `--broadcast` deploy whose
@@ -121,6 +123,10 @@ Runs three legs; a mismatch in any leg exits 1, else a leg that did not finish e
    set keyed by the source selector.
 
 Same exit codes as drift, so one CI shape covers both.
+
+On the source and dest legs the chainid has already matched, so a lane tag with no recorded
+verifier, a recorded verifier or resolver with no code, or another kind of contract at a
+recorded address is a mismatch (exit 1), not a failed run.
 
 `router = 0` is reported as a NOTE, not a mismatch. It is the legitimate paused state.
 

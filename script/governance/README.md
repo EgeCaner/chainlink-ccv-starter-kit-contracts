@@ -14,9 +14,10 @@ on real findings, and the wrappers grep for it — a revert *without* the marker
 RPC, missing deployment record) reports `2`, never a false `1`.
 
 A run that reaches its end logs `CHECK_COMPLETE mismatches=<n>` as its last line, and the
-wrappers read that too: `0` needs a finished run with no finding. A run that logged a
-finding and then stopped before its end still reports `1`, and the wrapper's last line
-says `INCOMPLETE`.
+wrappers read that too: `0` needs a finished run with no finding. Inside a run, a check
+that reverts (a recorded address holding another kind of contract) is logged as one
+finding and the checks after it still run. A run that logged a finding and then stopped
+before its end still reports `1`, and the wrapper's last line says `INCOMPLETE`.
 `./script/governance/selftest.sh` (`make governance-selftest`) tests this mapping offline.
 
 ## `drift-check.sh` — one chain vs its own config
