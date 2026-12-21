@@ -53,11 +53,15 @@ resolver implementations, and per-lane remote config — plus each recorded veri
 deploy-time `rmn` against `config/chains` (see [What drift cannot see](#what-drift-cannot-see)).
 
 The resolver maps and each recorded verifier's signature configs are compared
-**closed-world**: an on-chain entry that no lane declares is drift too. For signature
+**closed-world**: an on-chain entry that config does not declare is drift too. For signature
 configs that means a committee on this chain's verifier for a source selector that no lane
 with this destination and that verifier's `versionTag` declares, typically left behind by a
 retired lane. Revoke it with `REMOVE_UNDECLARED_SIGNATURE_CONFIGS=true make
 apply-signature-configs`; see [Retiring a lane](configure.md#retiring-a-lane).
+For the resolver maps that means an inbound `versionTag` with no `verifiers[]` entry in the
+chain's operator file, or an outbound destination no lane from this chain declares. Clear them
+with `REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound` and
+`REMOVE_UNDECLARED_OUTBOUND_IMPLEMENTATIONS=true make apply-outbound`.
 
 Two lane files for the same direction touching this chain are reported as drift too, even
 when the chain matches both: every configure script refuses to run until one file is
