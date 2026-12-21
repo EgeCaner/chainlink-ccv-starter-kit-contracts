@@ -52,6 +52,16 @@ Reconciles live on-chain state against `config/operator/chains` and
 resolver implementations, and per-lane remote config — plus each recorded verifier's
 deploy-time `rmn` against `config/chains` (see [What drift cannot see](#what-drift-cannot-see)).
 
+A factory or resolver that `config/deployments/<alias>.json` does not record, and a
+`verifiers[]` entry in the operator file whose tag has no record entry, are drift too
+(`... is NOT RECORDED ...`): nothing on-chain can be compared for them. Deploy the
+contract, restore its record entry, or delete the `verifiers[]` entry.
+
+A lane this chain's verifier holds no config for is one drift line, not one per
+field: `has NO SIGNATURE CONFIG on-chain` where this chain is the lane's destination,
+`has NO REMOTE CHAIN CONFIG on-chain` where it is the source. Zeros in the lane file do
+not match it. A paused lane (`router = 0`) is configured, so its fields are compared.
+
 The resolver maps and each recorded verifier's signature configs are compared
 **closed-world**: an on-chain entry that no lane declares is drift too. For signature
 configs that means a committee on this chain's verifier for a source selector that no lane
