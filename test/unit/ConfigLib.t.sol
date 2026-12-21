@@ -169,38 +169,38 @@ contract ConfigLibTest is Test {
     return ConfigLib.readLaneByPath(path);
   }
 
-  function test_lanesTouching_keepsTheLanesNamingTheAliasAtEitherEnd() public {
+  function test_lanesForChain_keepsTheLanesNamingTheAliasAtEitherEnd() public {
     string[] memory paths = new string[](3);
-    paths[0] = _writeLaneFixture("touching-a-b", _laneEndpointsJson("a", "b"));
-    paths[1] = _writeLaneFixture("touching-c-d", _laneEndpointsJson("c", "d"));
-    paths[2] = _writeLaneFixture("touching-d-a", _laneEndpointsJson("d", "a"));
+    paths[0] = _writeLaneFixture("for-chain-a-b", _laneEndpointsJson("a", "b"));
+    paths[1] = _writeLaneFixture("for-chain-c-d", _laneEndpointsJson("c", "d"));
+    paths[2] = _writeLaneFixture("for-chain-d-a", _laneEndpointsJson("d", "a"));
 
-    string[] memory touching = ConfigLib.lanesTouching(paths, "a");
-    assertEq(touching.length, 2, "a is the source of one lane and the dest of another");
-    assertEq(touching[0], paths[0], "source end, input order kept");
-    assertEq(touching[1], paths[2], "dest end");
-    assertEq(ConfigLib.lanesTouching(paths, "e").length, 0, "no lane names e");
+    string[] memory forChain = ConfigLib.lanesForChain(paths, "a");
+    assertEq(forChain.length, 2, "a is the source of one lane and the dest of another");
+    assertEq(forChain[0], paths[0], "source end, input order kept");
+    assertEq(forChain[1], paths[2], "dest end");
+    assertEq(ConfigLib.lanesForChain(paths, "e").length, 0, "no lane names e");
 
     _removeLaneFixtures(paths);
   }
 
-  function test_lanesTouching_skipsAnotherChainsLaneThatDoesNotLoad() public {
+  function test_lanesForChain_skipsAnotherChainsLaneThatDoesNotLoad() public {
     string[] memory paths = new string[](1);
-    paths[0] = _writeLaneFixture("touching-unloadable", '{"source":{"alias":"c"},"dest":{"alias":"d"}}');
+    paths[0] = _writeLaneFixture("for-chain-unloadable", '{"source":{"alias":"c"},"dest":{"alias":"d"}}');
 
     try this.callReadLane(paths[0]) {
       fail();
     } catch {}
-    assertEq(ConfigLib.lanesTouching(paths, "a").length, 0, "not read past its two aliases");
+    assertEq(ConfigLib.lanesForChain(paths, "a").length, 0, "not read past its two aliases");
 
     _removeLaneFixtures(paths);
   }
 
-  function test_lanesTouching_revertsOnALaneWithoutAnAlias() public {
+  function test_lanesForChain_revertsOnALaneWithoutAnAlias() public {
     string[] memory paths = new string[](1);
-    paths[0] = _writeLaneFixture("touching-no-alias", '{"source":{},"dest":{"alias":"d"}}');
+    paths[0] = _writeLaneFixture("for-chain-no-alias", '{"source":{},"dest":{"alias":"d"}}');
 
-    try this.callLanesTouching(paths, "a") {
+    try this.callLanesForChain(paths, "a") {
       fail();
     } catch Error(string memory reason) {
       assertEq(reason, string.concat("ConfigLib: ", paths[0], " has no source.alias or no dest.alias"));
@@ -210,11 +210,11 @@ contract ConfigLibTest is Test {
   }
 
   /// @dev External wrapper: library internals inline, and the revert must happen in a CALL.
-  function callLanesTouching(
+  function callLanesForChain(
     string[] calldata paths,
     string calldata aliasName
   ) external view returns (string[] memory) {
-    return ConfigLib.lanesTouching(paths, aliasName);
+    return ConfigLib.lanesForChain(paths, aliasName);
   }
 
   function _laneEndpointsJson(

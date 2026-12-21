@@ -830,8 +830,8 @@ contract DriftCheck is DriftChecks {
     Types.ChainConfig memory chainConfig = ConfigLib.readChain(chainAlias);
     Types.Deployment memory deployment = ConfigLib.readDeployment(chainAlias);
     Types.OperatorConfig memory operator = ConfigLib.readOperator(chainAlias);
-    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesTouching(chainAlias);
-    BpsConfigLib.LaneBpsFee[] memory laneFees = BpsConfigLib.readLaneBpsFeesTouching(chainAlias);
+    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesForChain(chainAlias);
+    BpsConfigLib.LaneBpsFee[] memory laneFees = BpsConfigLib.readLaneBpsFeesForChain(chainAlias);
     BpsConfigLib.VerifierBpsPolicy[] memory policies = BpsConfigLib.readVerifierPolicies(chainAlias);
 
     console2.log("[DriftCheck] chain:", chainAlias);

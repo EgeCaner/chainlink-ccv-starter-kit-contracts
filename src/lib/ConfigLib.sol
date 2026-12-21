@@ -351,26 +351,26 @@ library ConfigLib {
 
   /// @notice The lanes that name `aliasName` as their source or dest, parsed, without the
   ///         same-direction check. Used by DriftCheck.
-  function readLanesTouching(
+  function readLanesForChain(
     string memory aliasName
   ) internal view returns (Types.LaneConfig[] memory) {
-    return _readLanePaths(listLanesTouching(aliasName));
+    return _readLanePaths(listLanesForChain(aliasName));
   }
 
   /// @notice The `listLanes()` paths whose lane names `aliasName` as its source or dest.
-  function listLanesTouching(
+  function listLanesForChain(
     string memory aliasName
   ) internal view returns (string[] memory) {
-    return lanesTouching(listLanes(), aliasName);
+    return lanesForChain(listLanes(), aliasName);
   }
 
   /// @notice The `paths` whose lane names `aliasName` as its source or dest, in the same
   ///         order. Reads only `.source.alias` and `.dest.alias` of each file, and reverts
   ///         naming the file that lacks one.
-  function lanesTouching(
+  function lanesForChain(
     string[] memory paths,
     string memory aliasName
-  ) internal view returns (string[] memory touching) {
+  ) internal view returns (string[] memory forChain) {
     string[] memory buf = new string[](paths.length);
     uint256 n = 0;
     for (uint256 i = 0; i < paths.length; ++i) {
@@ -387,9 +387,9 @@ library ConfigLib {
       }
     }
 
-    touching = new string[](n);
+    forChain = new string[](n);
     for (uint256 i = 0; i < n; ++i) {
-      touching[i] = buf[i];
+      forChain[i] = buf[i];
     }
   }
 
@@ -445,11 +445,11 @@ library ConfigLib {
     return _pairCommittees(readLanes());
   }
 
-  /// @notice `readLaneCommittees` over `readLanesTouching`. For DriftCheck only.
-  function readLaneCommitteesTouching(
+  /// @notice `readLaneCommittees` over `readLanesForChain`. For DriftCheck only.
+  function readLaneCommitteesForChain(
     string memory aliasName
   ) internal view returns (Types.LaneCommittee[] memory) {
-    return _pairCommittees(readLanesTouching(aliasName));
+    return _pairCommittees(readLanesForChain(aliasName));
   }
 
   function _pairCommittees(

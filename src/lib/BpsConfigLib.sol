@@ -51,10 +51,10 @@ library BpsConfigLib {
 
   /// @notice `readLaneBpsFees` for the lanes that name `aliasName` as their source or
   ///         dest only. For DriftCheck.
-  function readLaneBpsFeesTouching(
+  function readLaneBpsFeesForChain(
     string memory aliasName
   ) internal view returns (LaneBpsFee[] memory fees) {
-    return _readLaneBpsFeePaths(ConfigLib.listLanesTouching(aliasName));
+    return _readLaneBpsFeePaths(ConfigLib.listLanesForChain(aliasName));
   }
 
   function _readLaneBpsFeePaths(
