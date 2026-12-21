@@ -169,6 +169,79 @@ contract ConfigLibTest is Test {
     return ConfigLib.readLaneByPath(path);
   }
 
+  function test_lanesTouching_keepsTheLanesNamingTheAliasAtEitherEnd() public {
+    string[] memory paths = new string[](3);
+    paths[0] = _writeLaneFixture("touching-a-b", _laneEndpointsJson("a", "b"));
+    paths[1] = _writeLaneFixture("touching-c-d", _laneEndpointsJson("c", "d"));
+    paths[2] = _writeLaneFixture("touching-d-a", _laneEndpointsJson("d", "a"));
+
+    string[] memory touching = ConfigLib.lanesTouching(paths, "a");
+    assertEq(touching.length, 2, "a is the source of one lane and the dest of another");
+    assertEq(touching[0], paths[0], "source end, input order kept");
+    assertEq(touching[1], paths[2], "dest end");
+    assertEq(ConfigLib.lanesTouching(paths, "e").length, 0, "no lane names e");
+
+    _removeLaneFixtures(paths);
+  }
+
+  function test_lanesTouching_skipsAnotherChainsLaneThatDoesNotLoad() public {
+    string[] memory paths = new string[](1);
+    paths[0] = _writeLaneFixture("touching-unloadable", '{"source":{"alias":"c"},"dest":{"alias":"d"}}');
+
+    try this.callReadLane(paths[0]) {
+      fail();
+    } catch {}
+    assertEq(ConfigLib.lanesTouching(paths, "a").length, 0, "not read past its two aliases");
+
+    _removeLaneFixtures(paths);
+  }
+
+  function test_lanesTouching_revertsOnALaneWithoutAnAlias() public {
+    string[] memory paths = new string[](1);
+    paths[0] = _writeLaneFixture("touching-no-alias", '{"source":{},"dest":{"alias":"d"}}');
+
+    try this.callLanesTouching(paths, "a") {
+      fail();
+    } catch Error(string memory reason) {
+      assertEq(reason, string.concat("ConfigLib: ", paths[0], " has no source.alias or no dest.alias"));
+    }
+
+    _removeLaneFixtures(paths);
+  }
+
+  /// @dev External wrapper: library internals inline, and the revert must happen in a CALL.
+  function callLanesTouching(
+    string[] calldata paths,
+    string calldata aliasName
+  ) external view returns (string[] memory) {
+    return ConfigLib.lanesTouching(paths, aliasName);
+  }
+
+  function _laneEndpointsJson(
+    string memory sourceAlias,
+    string memory destAlias
+  ) private pure returns (string memory) {
+    return string.concat('{"source":{"alias":"', sourceAlias, '"},"dest":{"alias":"', destAlias, '"}}');
+  }
+
+  /// @dev Own fixture path per case: forge runs tests concurrently on a shared filesystem.
+  function _writeLaneFixture(
+    string memory caseName,
+    string memory json
+  ) private returns (string memory path) {
+    path = string.concat("out/governance/lane-", caseName, ".local.json");
+    vm.createDir("out/governance", true);
+    vm.writeFile(path, json);
+  }
+
+  function _removeLaneFixtures(
+    string[] memory paths
+  ) private {
+    for (uint256 i = 0; i < paths.length; ++i) {
+      vm.removeFile(paths[i]);
+    }
+  }
+
   function test_listLanes_skipsTemplatesAndExamples() public view {
     // Every listed path must be a .json and must NOT be a template or example,
     // regardless of how many real lane files exist locally.

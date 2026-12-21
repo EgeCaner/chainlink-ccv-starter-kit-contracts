@@ -38,6 +38,8 @@ import {console2} from "forge-std/console2.sol";
 ///      `CheckLib.tryCheck`: a check that reverts (a recorded address holding another
 ///      kind of contract) is one drift, and the checks after it still run.
 ///
+/// @dev Only the lane files that name this chain as source or dest are loaded.
+///
 /// @dev A wrong `--rpc-url` is caught before anything is read: `run()` checks the
 ///      connected chainid against the chain config (`ConfigLib.assertChain`), and that
 ///      revert carries no marker, so the wrapper reports exit 2. Once the chain matches, a
@@ -828,8 +830,8 @@ contract DriftCheck is DriftChecks {
     Types.ChainConfig memory chainConfig = ConfigLib.readChain(chainAlias);
     Types.Deployment memory deployment = ConfigLib.readDeployment(chainAlias);
     Types.OperatorConfig memory operator = ConfigLib.readOperator(chainAlias);
-    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesAllowingDuplicates();
-    BpsConfigLib.LaneBpsFee[] memory laneFees = BpsConfigLib.readLaneBpsFees();
+    Types.LaneCommittee[] memory lanes = ConfigLib.readLaneCommitteesTouching(chainAlias);
+    BpsConfigLib.LaneBpsFee[] memory laneFees = BpsConfigLib.readLaneBpsFeesTouching(chainAlias);
     BpsConfigLib.VerifierBpsPolicy[] memory policies = BpsConfigLib.readVerifierPolicies(chainAlias);
 
     console2.log("[DriftCheck] chain:", chainAlias);

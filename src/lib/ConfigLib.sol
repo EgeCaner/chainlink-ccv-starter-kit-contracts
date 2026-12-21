@@ -349,9 +349,48 @@ library ConfigLib {
     requireUniqueDirections(lanes, paths);
   }
 
-  /// @notice Every lane, parsed, without the same-direction check. Used by DriftCheck.
-  function readLanesAllowingDuplicates() internal view returns (Types.LaneConfig[] memory) {
-    return _readLanePaths(listLanes());
+  /// @notice The lanes that name `aliasName` as their source or dest, parsed, without the
+  ///         same-direction check. Used by DriftCheck.
+  function readLanesTouching(
+    string memory aliasName
+  ) internal view returns (Types.LaneConfig[] memory) {
+    return _readLanePaths(listLanesTouching(aliasName));
+  }
+
+  /// @notice The `listLanes()` paths whose lane names `aliasName` as its source or dest.
+  function listLanesTouching(
+    string memory aliasName
+  ) internal view returns (string[] memory) {
+    return lanesTouching(listLanes(), aliasName);
+  }
+
+  /// @notice The `paths` whose lane names `aliasName` as its source or dest, in the same
+  ///         order. Reads only `.source.alias` and `.dest.alias` of each file, and reverts
+  ///         naming the file that lacks one.
+  function lanesTouching(
+    string[] memory paths,
+    string memory aliasName
+  ) internal view returns (string[] memory touching) {
+    string[] memory buf = new string[](paths.length);
+    uint256 n = 0;
+    for (uint256 i = 0; i < paths.length; ++i) {
+      string memory json = vm.readFile(paths[i]);
+      require(
+        vm.keyExistsJson(json, ".source.alias") && vm.keyExistsJson(json, ".dest.alias"),
+        string.concat("ConfigLib: ", paths[i], " has no source.alias or no dest.alias")
+      );
+      if (
+        _stringsEqual(vm.parseJsonString(json, ".source.alias"), aliasName)
+          || _stringsEqual(vm.parseJsonString(json, ".dest.alias"), aliasName)
+      ) {
+        buf[n++] = paths[i];
+      }
+    }
+
+    touching = new string[](n);
+    for (uint256 i = 0; i < n; ++i) {
+      touching[i] = buf[i];
+    }
   }
 
   function _readLanePaths(
@@ -406,9 +445,11 @@ library ConfigLib {
     return _pairCommittees(readLanes());
   }
 
-  /// @notice `readLaneCommittees` over `readLanesAllowingDuplicates`. For DriftCheck only.
-  function readLaneCommitteesAllowingDuplicates() internal view returns (Types.LaneCommittee[] memory) {
-    return _pairCommittees(readLanesAllowingDuplicates());
+  /// @notice `readLaneCommittees` over `readLanesTouching`. For DriftCheck only.
+  function readLaneCommitteesTouching(
+    string memory aliasName
+  ) internal view returns (Types.LaneCommittee[] memory) {
+    return _pairCommittees(readLanesTouching(aliasName));
   }
 
   function _pairCommittees(

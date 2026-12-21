@@ -71,6 +71,10 @@ than the alias, a missing deployment record — exits 2, never 1, so CI can dist
 "the check broke" from real drift. Both drift and parity verify the connected chainid
 against the chain config before reading anything.
 
+Drift loads only the lane files that name the chain as source or destination, so a lane
+file for other chains that does not load yet does not stop it. A lane file whose
+`source.alias` or `dest.alias` cannot be read still stops the run on every chain (exit 2).
+
 A check that reverts partway, typically because a recorded address holds another kind of
 contract, is reported as `DRIFT_DETECTED <check> could not finish: <reason>` (exit 1), and
 the checks after it still run. If the run itself stops after reporting drift, the exit code
