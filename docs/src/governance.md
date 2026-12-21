@@ -71,6 +71,9 @@ than the alias, a missing deployment record — exits 2, never 1, so CI can dist
 "the check broke" from real drift. Both drift and parity verify the connected chainid
 against the chain config before reading anything.
 
+If a run stops after reporting drift, the exit code is still 1 and the last line says
+`INCOMPLETE`: fix what is listed and run it again.
+
 Because the chainid has already matched, a recorded verifier, resolver or factory with **no
 code** on that chain is a bad record, not a bad RPC: a `--broadcast` deploy whose
 transaction never landed (forge writes the record before sending), a deploy against a fork

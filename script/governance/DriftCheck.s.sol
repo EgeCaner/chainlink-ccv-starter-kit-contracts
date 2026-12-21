@@ -4,6 +4,7 @@ pragma solidity 0.8.26;
 import {BpsFeeCommitteeVerifier} from "../../src/bps/BpsFeeCommitteeVerifier.sol";
 import {BpsFeeConfig} from "../../src/bps/BpsFeeConfig.sol";
 import {BpsConfigLib} from "../../src/lib/BpsConfigLib.sol";
+import {CheckLib} from "../../src/lib/CheckLib.sol";
 import {ConfigLib} from "../../src/lib/ConfigLib.sol";
 import {FinalityConfigLib} from "../../src/lib/FinalityConfigLib.sol";
 import {PriceAdapterLib} from "../../src/lib/PriceAdapterLib.sol";
@@ -26,9 +27,11 @@ import {console2} from "forge-std/console2.sol";
 ///         which maps this script's outcome to codes 0 / 1 / 2.
 ///
 /// @dev Convention: on ANY drift, log a line beginning with the marker `DRIFT_DETECTED`
-///      and revert. The wrapper greps for that marker to distinguish real drift
-///      (exit 1) from an RPC/connection failure (exit 2). A clean run returns
-///      normally (exit 0).
+///      and revert. A run that reaches its end logs `CHECK_COMPLETE mismatches=<n>` as
+///      its last line, with or without drift. The wrapper reads both: a drift line is
+///      exit 1, a run that stopped before its end with no drift line is exit 2 (an
+///      RPC/connection failure, a config file that does not load), and a clean run
+///      returns normally (exit 0).
 ///
 /// @dev A wrong `--rpc-url` is caught before anything is read: `run()` checks the
 ///      connected chainid against the chain config (`ConfigLib.assertChain`), and that
@@ -102,9 +105,11 @@ contract DriftCheck is Script {
 
     if (drift > 0) {
       console2.log("DRIFT_DETECTED total mismatches:", drift);
-      revert DriftDetected(drift);
+    } else {
+      console2.log("[DriftCheck] clean:", chainAlias);
     }
-    console2.log("[DriftCheck] clean:", chainAlias);
+    CheckLib.logComplete(drift);
+    if (drift > 0) revert DriftDetected(drift);
   }
 
   function checkAll(

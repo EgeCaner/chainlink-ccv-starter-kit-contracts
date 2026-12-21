@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
+import {CheckLib} from "../../src/lib/CheckLib.sol";
 import {ConfigLib} from "../../src/lib/ConfigLib.sol";
 import {Types} from "../../src/lib/Types.sol";
 import {CommitteeVerifier} from "@chainlink/contracts-ccip/contracts/ccvs/CommitteeVerifier.sol";
@@ -19,8 +20,9 @@ import {console2} from "forge-std/console2.sol";
 /// @dev `remoteChainConfig` is keyed by DEST selector and lives on the SOURCE chain. The
 ///      signer set is declared in the SOURCE chain's operator config and applied on the
 ///      DEST chain, keyed by the source selector.
-/// @dev Emits the same `DRIFT_DETECTED` marker as `DriftCheck`, so one wrapper shape
-///      covers both. Unreachable contracts revert without the marker (exit 2, not 1).
+/// @dev Emits the same `DRIFT_DETECTED` marker as `DriftCheck` and ends each leg with the
+///      same `CHECK_COMPLETE mismatches=<n>` line, so one wrapper shape covers both.
+///      Unreachable contracts revert without the marker (exit 2, not 1).
 ///
 /// Usage:
 ///   forge script script/governance/LaneParityCheck.s.sol --sig "runConfig(string)" <lane>
@@ -96,9 +98,11 @@ contract LaneParityCheck is Script {
   ) private pure {
     if (mismatches > 0) {
       console2.log("DRIFT_DETECTED total lane parity mismatches:", mismatches);
-      revert ParityMismatch(mismatches);
+    } else {
+      console2.log(string.concat("[LaneParityCheck] ", leg, " leg OK: ", lane.name));
     }
-    console2.log(string.concat("[LaneParityCheck] ", leg, " leg OK: ", lane.name));
+    CheckLib.logComplete(mismatches);
+    if (mismatches > 0) revert ParityMismatch(mismatches);
   }
 
   // ===========================================================================

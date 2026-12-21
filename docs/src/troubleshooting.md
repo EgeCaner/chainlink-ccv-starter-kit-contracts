@@ -51,6 +51,7 @@ are always **0** clean, **1** finding, **2** could not run.
 | `validate-config` fails `zero … feeAggregator` | a `verifiers[]` or `resolver` roles entry names no fee aggregator, so fee withdrawals would revert | set the listed `feeAggregator`, or set `ALLOW_ZERO_FEE_AGGREGATOR=true` to downgrade it to a `WARN` |
 | drift exit 1 | on-chain state ≠ config | read the script output for `DRIFT_DETECTED` lines; fix config or re-run configure |
 | drift exit 2 | RPC down, missing deployment record, or revert without drift marker | fix infrastructure first — not the same as drift |
+| drift or parity ends with `INCOMPLETE` | the run stopped before its end | on exit 1, fix the listed drift and re-run to see the rest; on exit 2, fix the error printed above it |
 | drift: `has NO CODE at its recorded address` | the chainid matched, so the record does not match the chain: a `--broadcast` deploy whose transaction never landed (the record is written before sending), a deploy against a same-chainid fork, another chain's file copied over, or a hand-edited entry | if the deploy was interrupted, re-run it with `--resume`; otherwise fix or remove the entry in `config/deployments/<alias>.json`. The other contracts on the chain are still checked |
 | parity fails on `versionTag` | lane tag ≠ recorded verifier on one chain | deploy verifier with that tag on both chains, or fix the lane file |
 | signer sets never checked on a chain | chain is only ever a lane *source* | signer config lives on the destination — run drift on the dest chain too |

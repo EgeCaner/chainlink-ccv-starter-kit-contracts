@@ -3,11 +3,12 @@
 #  lane-parity-check.sh — CI wrapper around LaneParityCheck.s.sol.
 #
 #  Runs the three legs and aggregates:
-#     0  clean        — config parity and both chains agree with the lane config
+#     0  clean        — every leg finished; config parity and both chains agree with
+#                       the lane config
 #     1  mismatch     — at least one leg emitted DRIFT_DETECTED, whatever the others did
-#     2  rpc-unavail  — no leg emitted DRIFT_DETECTED and at least one failed without it
+#     2  rpc-unavail  — no leg emitted DRIFT_DETECTED and at least one did not finish
 #
-#  The last line names the legs that failed without emitting the marker.
+#  The last line names the legs that did not finish.
 #
 #  Usage: script/governance/lane-parity-check.sh <laneName> <sourceRpcUrl> <destRpcUrl>
 # =============================================================================
@@ -16,6 +17,9 @@ set -uo pipefail
 LANE="${1:?usage: lane-parity-check.sh <laneName> <sourceRpcUrl> <destRpcUrl>}"
 SOURCE_RPC="${2:?usage: lane-parity-check.sh <laneName> <sourceRpcUrl> <destRpcUrl>}"
 DEST_RPC="${3:?usage: lane-parity-check.sh <laneName> <sourceRpcUrl> <destRpcUrl>}"
+
+# shellcheck source=script/governance/_check-result.sh
+. "$(dirname "$0")/_check-result.sh"
 
 SCRIPT="script/governance/LaneParityCheck.s.sol"
 DRIFT=0
@@ -29,12 +33,19 @@ run_leg() {
   out="$(forge script "$SCRIPT" --sig "$sig" "$LANE" "$@" 2>&1)"
   local code=$?
   echo "$out"
-  [ $code -eq 0 ] && return 0
-  if echo "$out" | grep -q "DRIFT_DETECTED"; then
-    DRIFT=1
-  else
-    UNFINISHED_LEGS="$UNFINISHED_LEGS $leg"
-  fi
+  case "$(classify_run "$code" "$out")" in
+    clean) ;;
+    drift)
+      DRIFT=1
+      ;;
+    stopped-drift)
+      DRIFT=1
+      UNFINISHED_LEGS="$UNFINISHED_LEGS $leg"
+      ;;
+    *)
+      UNFINISHED_LEGS="$UNFINISHED_LEGS $leg"
+      ;;
+  esac
 }
 
 run_leg 1/3 "runConfig: config files only, no RPC" 'runConfig(string)'
