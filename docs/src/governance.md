@@ -106,7 +106,7 @@ retiring its file.
 make parity LANE=sepolia-to-base_sepolia SOURCE_RPC=$SEPOLIA_RPC_URL DEST_RPC=$BASE_SEPOLIA_RPC_URL
 ```
 
-Runs three legs and aggregates the worst result:
+Runs three legs; a mismatch in any leg exits 1, else a leg that did not finish exits 2:
 
 1. **`runConfig`** — config against config, no RPC. Selector agreement, lane `versionTag`
    recorded on both chains, recorded resolver salts and addresses identical,

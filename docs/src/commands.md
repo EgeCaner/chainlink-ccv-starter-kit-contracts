@@ -26,6 +26,7 @@ the target does not broadcast, or broadcasts unconditionally as EOA.
 | `make lint-sh` | shellcheck every wrapper script | n/a | n/a | none |
 | `make lint-typos` | spell-check the whole repo (needs crate-ci/typos: cargo install typos-cli) | n/a | n/a | none |
 | `make sync-selftest` | offline tests for the config-sync write/override semantics | n/a | n/a | none |
+| `make governance-selftest` | offline tests for the exit codes of the drift and parity wrappers | n/a | n/a | none |
 | `make clean` | forge clean | n/a | n/a | none |
 
 ## Chain config
@@ -94,6 +95,6 @@ the target does not broadcast, or broadcasts unconditionally as EOA.
 | `make deployments-check` | CI: fail if the doc is stale, the resolver address diverges, or a recorded rmn differs from config | any | n/a | none |
 | `make validate-config` | parse every config/ file + cross-checks (lanes vs chains, operator, catalog); no RPC | any | n/a | none |
 | `make parity-config` | LANE=<name>; config-vs-config only — no RPC | any | n/a | LANE |
-| `make parity` | LANE=<name> SOURCE_RPC=.. DEST_RPC=..; all three legs, worst-of exit | any | n/a | LANE, SOURCE_RPC, DEST_RPC |
+| `make parity` | LANE=<name> SOURCE_RPC=.. DEST_RPC=..; all three legs; exit 0 clean / 1 mismatch / 2 rpc-unavailable | any | n/a | LANE, SOURCE_RPC, DEST_RPC |
 | `make commands-doc` | regenerate docs/src/commands.md from the Makefile | n/a | n/a | none |
 | `make commands-check` | CI: fail if the doc is stale, or a target is missing a help description | n/a | n/a | none |

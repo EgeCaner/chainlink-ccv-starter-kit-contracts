@@ -33,7 +33,7 @@ sets checked (those live on the destination).
 ./script/governance/lane-parity-check.sh <laneName> <sourceRpcUrl> <destRpcUrl>
 ```
 
-Wraps `LaneParityCheck.s.sol` and runs its three legs, aggregating worst-of:
+Wraps `LaneParityCheck.s.sol` and runs its three legs; a mismatch in any leg is `1`, else a leg that did not finish is `2`:
 
 1. `runConfig` — config vs config, no RPC: selector agreement, `versionTag` recorded on
    both chains, recorded resolver salts and addresses identical.
