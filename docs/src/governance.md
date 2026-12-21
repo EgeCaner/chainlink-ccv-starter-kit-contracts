@@ -62,6 +62,10 @@ field: `has NO SIGNATURE CONFIG on-chain` where this chain is the lane's destina
 `has NO REMOTE CHAIN CONFIG on-chain` where it is the source. Zeros in the lane file do
 not match it. A paused lane (`router = 0`) is configured, so its fields are compared.
 
+So on a chain still being set up, drift exits 1 until the factory, the resolver and every
+`verifiers[]` tag are deployed and every lane's config is applied. Before the chain has a
+deployment record at all, it exits 2.
+
 The resolver maps and each recorded verifier's signature configs are compared
 **closed-world**: an on-chain entry that no lane declares is drift too. For signature
 configs that means a committee on this chain's verifier for a source selector that no lane
