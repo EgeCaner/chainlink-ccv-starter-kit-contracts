@@ -38,7 +38,8 @@ import {console2} from "forge-std/console2.sol";
 ///      `CheckLib.tryCheck`: a check that reverts (a recorded address holding another
 ///      kind of contract) is one drift, and the checks after it still run.
 ///
-/// @dev Only the lane files that name this chain as source or dest are loaded.
+/// @dev Only the lane files that name this chain as source or dest, by alias or by chain
+///      selector, are loaded.
 ///
 /// @dev A wrong `--rpc-url` is caught before anything is read: `run()` checks the
 ///      connected chainid against the chain config (`ConfigLib.assertChain`), and that

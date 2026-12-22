@@ -349,27 +349,30 @@ library ConfigLib {
     requireUniqueDirections(lanes, paths);
   }
 
-  /// @notice The lanes that name `aliasName` as their source or dest, parsed, without the
-  ///         same-direction check. Used by DriftCheck.
+  /// @notice The lanes that name `aliasName` as their source or dest, by alias or by chain
+  ///         selector, parsed, without the same-direction check. Used by DriftCheck.
   function readLanesForChain(
     string memory aliasName
   ) internal view returns (Types.LaneConfig[] memory) {
     return _readLanePaths(listLanesForChain(aliasName));
   }
 
-  /// @notice The `listLanes()` paths whose lane names `aliasName` as its source or dest.
+  /// @notice The `listLanes()` paths whose lane names `aliasName` as its source or dest, by
+  ///         alias or by the chain selector in `aliasName`'s chain file.
   function listLanesForChain(
     string memory aliasName
   ) internal view returns (string[] memory) {
-    return lanesForChain(listLanes(), aliasName);
+    return lanesForChain(listLanes(), aliasName, readChain(aliasName).chainSelector);
   }
 
-  /// @notice The `paths` whose lane names `aliasName` as its source or dest, in the same
-  ///         order. Reads only `.source.alias` and `.dest.alias` of each file, and reverts
-  ///         naming the file that lacks one.
+  /// @notice The `paths` whose lane names the chain as its source or dest, by `aliasName` or
+  ///         by `chainSelector`, in the same order. Reads only the aliases and chain
+  ///         selectors of each file, reverts naming a file that lacks an alias, and treats a
+  ///         chain selector that is missing or not a number as no match.
   function lanesForChain(
     string[] memory paths,
-    string memory aliasName
+    string memory aliasName,
+    uint64 chainSelector
   ) internal view returns (string[] memory forChain) {
     string[] memory buf = new string[](paths.length);
     uint256 n = 0;
@@ -382,6 +385,8 @@ library ConfigLib {
       if (
         _stringsEqual(vm.parseJsonString(json, ".source.alias"), aliasName)
           || _stringsEqual(vm.parseJsonString(json, ".dest.alias"), aliasName)
+          || _hasChainSelector(json, ".source.chainSelector", chainSelector)
+          || _hasChainSelector(json, ".dest.chainSelector", chainSelector)
       ) {
         buf[n++] = paths[i];
       }
@@ -390,6 +395,24 @@ library ConfigLib {
     forChain = new string[](n);
     for (uint256 i = 0; i < n; ++i) {
       forChain[i] = buf[i];
+    }
+  }
+
+  /// @dev True when `key` parses as `chainSelector` the way `readLaneByPath` parses it. A
+  ///      missing key or a value that does not parse is false.
+  function _hasChainSelector(
+    string memory json,
+    string memory key,
+    uint64 chainSelector
+  ) private pure returns (bool) {
+    try vm.parseJsonString(json, key) returns (string memory text) {
+      try vm.parseUint(text) returns (uint256 value) {
+        return value == chainSelector;
+      } catch {
+        return false;
+      }
+    } catch {
+      return false;
     }
   }
 

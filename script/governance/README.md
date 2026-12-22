@@ -33,7 +33,7 @@ locations, finality config, resolver implementations, per-lane remote config, an
 recorded verifier's deploy-time `rmn` against the chain config (no RPC needed for that
 one). Needs an RPC. Direction-aware: a chain that is only ever a lane *source* will not have its signer
 sets checked (those live on the destination).
-Loads only the lane files that name the chain as source or destination.
+Loads only the lane files that name the chain as source or destination, by alias or by chain selector.
 
 ## `lane-parity-check.sh` — the two chains of one lane vs each other
 

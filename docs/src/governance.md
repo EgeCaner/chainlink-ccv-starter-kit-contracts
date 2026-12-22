@@ -74,7 +74,7 @@ than the alias, a missing deployment record — exits 2, never 1, so CI can dist
 "the check broke" from real drift. Both drift and parity verify the connected chainid
 against the chain config before reading anything.
 
-Drift loads only the lane files that name the chain as source or destination, so a lane
+Drift loads only the lane files that name the chain as source or destination, by alias or by chain selector, so a lane
 file for other chains that does not load yet does not stop it. A lane file whose
 `source.alias` or `dest.alias` cannot be read still stops the run on every chain (exit 2).
 
