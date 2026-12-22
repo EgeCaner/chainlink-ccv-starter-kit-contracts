@@ -42,7 +42,7 @@ accepts it. The loader rejects any key outside this set, so operator data cannot
   "chainSelector":    "16015286601757825753", // CCIP chain selector (string: exceeds JS safe int); the sync's join guard
   "router":           "0x...",                 // Chainlink's local CCIP router. Lanes inherit it unless they override.
   "rmn":              "0x...",                 // Chainlink-provided RMN address. MUST be non-zero.
-  "feeTokens":        ["0x..."],               // fee tokens to report on / sweep, each non-zero. Empty => fee scripts no-op.
+  "feeTokens":        ["0x..."],               // fee tokens to report on / sweep. Empty => fee scripts no-op.
   "explorerAddressPath": "https://sepolia.etherscan.io/address" // chainMetadata.explorer.addressPath from the API.
                                                      // A FULL URL prefix, not a path fragment: deployments-report.sh
                                                      // links addresses as <explorerAddressPath>/<addr>.

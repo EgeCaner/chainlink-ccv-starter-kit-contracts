@@ -29,6 +29,8 @@ import {console2} from "forge-std/console2.sol";
 ///      scripts, so the parses run through this deployed seam — try/catch on an external
 ///      call keeps the run going and reports every file.
 contract ConfigLoader {
+  Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
   function loadOperatorFile() external view returns (uint256 tagCount, bytes32 salt) {
     tagCount = ConfigLib.readVersionTags().length;
     salt = ConfigLib.readResolverSalt();
@@ -71,12 +73,18 @@ contract ConfigLoader {
     }
   }
 
-  /// @notice "router", "rmn", "router, rmn", or "" when both are set.
+  /// @notice The zero addresses among router, rmn and feeTokens, e.g. "router, feeTokens[1]";
+  ///         "" when there are none.
   function zeroCoreAddresses(
     Types.ChainConfig memory chainConfig
   ) public pure returns (string memory list) {
     if (chainConfig.router == address(0)) list = _append(list, "router");
     if (chainConfig.rmn == address(0)) list = _append(list, "rmn");
+    for (uint256 i = 0; i < chainConfig.feeTokens.length; ++i) {
+      if (chainConfig.feeTokens[i] == address(0)) {
+        list = _append(list, string.concat("feeTokens[", vm.toString(i), "]"));
+      }
+    }
   }
 
   function _append(
@@ -228,7 +236,16 @@ contract ValidateConfig is Script {
         }
         string memory zeroes = s_loader.zeroCoreAddresses(chainConfig);
         if (bytes(zeroes).length != 0) {
-          _fail(rel, string.concat(zeroes, " is the zero address - run: make sync-chain CHAIN=", aliasName));
+          _fail(
+            rel,
+            string.concat(
+              "zero address: ",
+              zeroes,
+              " - for router or rmn run: make sync-chain CHAIN=",
+              aliasName,
+              "; delete a zero feeTokens entry by hand, the sync keeps it"
+            )
+          );
           continue;
         }
         _pass(rel, "");

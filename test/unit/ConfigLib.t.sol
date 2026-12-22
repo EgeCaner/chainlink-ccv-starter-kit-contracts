@@ -371,26 +371,6 @@ contract ConfigLibTest is Test {
     _expectChainRevert("stray-key", '"stray":1,', "unknown key 'stray'");
   }
 
-  /// @dev A zero address in feeTokens reverts the load.
-  function test_readChainByPath_rejectsZeroFeeToken() public {
-    string memory path = "out/governance/chain-zero-fee-token.local.json";
-    vm.createDir("out/governance", true);
-    vm.writeFile(
-      path,
-      vm.replace(
-        _chainJson(""),
-        '"feeTokens":[]',
-        '"feeTokens":["0x0000000000000000000000000000000000000001","0x0000000000000000000000000000000000000000"]'
-      )
-    );
-    try this.callReadChain(path) {
-      fail();
-    } catch Error(string memory reason) {
-      assertTrue(vm.contains(reason, string.concat("zero address in feeTokens in ", path)), reason);
-    }
-    vm.removeFile(path);
-  }
-
   function _chainJson(
     string memory extraLine
   ) private pure returns (string memory) {

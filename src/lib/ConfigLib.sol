@@ -158,9 +158,6 @@ library ConfigLib {
     chainConfig.router = vm.parseJsonAddress(json, ".router");
     // [] is legal: fee scripts are a logged no-op on a chain with no fee tokens.
     chainConfig.feeTokens = vm.parseJsonAddressArray(json, ".feeTokens");
-    for (uint256 i = 0; i < chainConfig.feeTokens.length; ++i) {
-      require(chainConfig.feeTokens[i] != address(0), string.concat("ConfigLib: zero address in feeTokens in ", path));
-    }
   }
 
   function _requireChainKeys(

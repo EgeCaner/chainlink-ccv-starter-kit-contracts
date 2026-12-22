@@ -5,7 +5,7 @@ import {ConfigLoader} from "../../script/governance/ValidateConfig.s.sol";
 import {Types} from "../../src/lib/Types.sol";
 import {Test} from "forge-std/Test.sol";
 
-/// @notice ValidateConfig's zero router / rmn check on a chain file, through the loader seam.
+/// @notice ValidateConfig's zero router / rmn / fee token check on a chain file, through the loader seam.
 contract ValidateConfigChainsTest is Test {
   ConfigLoader internal loader;
 
@@ -35,5 +35,14 @@ contract ValidateConfigChainsTest is Test {
   function test_flagsBoth() public view {
     Types.ChainConfig memory chainConfig;
     assertEq(loader.zeroCoreAddresses(chainConfig), "router, rmn", "both flagged, in order");
+  }
+
+  function test_flagsZeroFeeTokenByIndex() public view {
+    Types.ChainConfig memory chainConfig;
+    chainConfig.router = address(1);
+    chainConfig.rmn = address(2);
+    chainConfig.feeTokens = new address[](2);
+    chainConfig.feeTokens[0] = address(3);
+    assertEq(loader.zeroCoreAddresses(chainConfig), "feeTokens[1]", "zero entry flagged by index");
   }
 }
