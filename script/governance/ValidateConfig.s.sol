@@ -71,6 +71,14 @@ contract ConfigLoader {
     }
   }
 
+  /// @notice "router", "rmn", "router, rmn", or "" when both are set.
+  function zeroCoreAddresses(
+    Types.ChainConfig memory chainConfig
+  ) public pure returns (string memory list) {
+    if (chainConfig.router == address(0)) list = _append(list, "router");
+    if (chainConfig.rmn == address(0)) list = _append(list, "rmn");
+  }
+
   function _append(
     string memory list,
     string memory item
@@ -216,6 +224,11 @@ contract ValidateConfig is Script {
         }
         if (chainConfig.chainId == 0) {
           _fail(rel, string.concat("chainId is zero - run: make sync-chain CHAIN=", aliasName));
+          continue;
+        }
+        string memory zeroes = s_loader.zeroCoreAddresses(chainConfig);
+        if (bytes(zeroes).length != 0) {
+          _fail(rel, string.concat(zeroes, " is the zero address - run: make sync-chain CHAIN=", aliasName));
           continue;
         }
         _pass(rel, "");
