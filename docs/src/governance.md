@@ -65,6 +65,9 @@ removed, so re-applying cannot clear it. See
 [one file per directed lane](configure.md#one-file-per-directed-lane).
 
 Exit codes: **0** clean, **1** drift, **2** RPC unreachable or another failure.
+Automation that needs to tell drift from a failed check must call the wrapper
+(`drift-check.sh`, `lane-parity-check.sh`), not read make's exit code: `make drift` and
+`make parity` exit 2 on any failure.
 
 A run that cannot complete — an unreachable RPC, an RPC pointing at a different chain
 than the alias, a missing deployment record — exits 2, never 1, so CI can distinguish

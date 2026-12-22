@@ -29,9 +29,8 @@ library CheckLib {
   /// @notice Staticcalls `check` on `target` and returns the mismatch count it returns.
   ///         When the call reverts or returns anything but one word, logs
   ///         `DRIFT_DETECTED <name> could not finish: <reason>` and returns 1. The call
-  ///         gets an eighth of the gas left and at most 4096 bytes of what it returns are
-  ///         copied, so a check that uses up its gas leaves the caller enough to run the
-  ///         next one.
+  ///         gets an eighth of the gas left, and at most 4096 bytes of what it returns are
+  ///         copied.
   /// @param target A deployed contract holding the check, other than the running script.
   /// @param name   What the finding calls the check.
   /// @param check  The ABI-encoded call. It must return one uint256.

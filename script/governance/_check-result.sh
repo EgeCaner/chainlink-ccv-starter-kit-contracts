@@ -17,7 +17,7 @@
 #  and a DRIFT_DETECTED line is not clean: it counts as stopped-drift.
 # =============================================================================
 
-# Log lines only: forge indents them, and prints the same text inside trace lines.
+# Matches log lines, not trace lines.
 RESULT_LINE='^[[:space:]]*CHECK_COMPLETE mismatches=[0-9]+[[:space:]]*$'
 DRIFT_LINE='^[[:space:]]*DRIFT_DETECTED'
 

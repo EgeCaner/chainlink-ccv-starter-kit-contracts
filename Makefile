@@ -291,7 +291,7 @@ snapshot:         ## write live roles + verifier settings to out/governance/ (re
 	@forge script script/governance/SnapshotOperator.s.sol \
 		--sig "run(string)" $(CHAIN) --rpc-url $(RPC_URL)
 
-drift:            ## CI-schedulable; exit 0 clean / 1 drift / 2 rpc-unavailable | caller=any | mode=n/a
+drift:            ## CI-schedulable; drift-check.sh exits 0 clean / 1 drift / 2 rpc-unavailable, make exits 2 on any failure | caller=any | mode=n/a
 	@test -n "$(CHAIN)"   || { echo "CHAIN is required, e.g. make drift CHAIN=sepolia";              exit 2; }
 	@test -n "$(RPC_URL)" || { echo "RPC_URL is empty (is the chain's *_RPC_URL exported?)";        exit 2; }
 	@./script/governance/drift-check.sh $(CHAIN) $(RPC_URL)
@@ -312,7 +312,7 @@ parity-config:    ## LANE=<name>; config-vs-config only — no RPC | caller=any 
 	@test -n "$(LANE)" || { echo "LANE is required, e.g. make parity-config LANE=sepolia-to-base_sepolia"; exit 2; }
 	forge script script/governance/LaneParityCheck.s.sol --tc LaneParityCheck --sig "runConfig(string)" $(LANE)
 
-parity:           ## LANE=<name> SOURCE_RPC=.. DEST_RPC=..; all three legs; exit 0 clean / 1 mismatch / 2 rpc-unavailable | caller=any | mode=n/a
+parity:           ## LANE=<name> SOURCE_RPC=.. DEST_RPC=..; all three legs; lane-parity-check.sh exits 0 clean / 1 mismatch / 2 rpc-unavailable, make exits 2 on any failure | caller=any | mode=n/a
 	@test -n "$(LANE)"       || { echo "LANE is required, e.g. make parity LANE=sepolia-to-base_sepolia"; exit 2; }
 	@test -n "$(SOURCE_RPC)" || { echo "SOURCE_RPC is empty (export the source chain's RPC)";          exit 2; }
 	@test -n "$(DEST_RPC)"   || { echo "DEST_RPC is empty (export the dest chain's RPC)";              exit 2; }
