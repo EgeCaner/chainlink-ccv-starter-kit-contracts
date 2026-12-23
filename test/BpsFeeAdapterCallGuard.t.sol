@@ -14,6 +14,7 @@ import {IRouter} from "@chainlink/contracts-ccip/contracts/interfaces/IRouter.so
 import {Client} from "@chainlink/contracts-ccip/contracts/libraries/Client.sol";
 
 import {MisbehavingPriceAdapter} from "./mocks/MisbehavingPriceAdapter.sol";
+import {MockERC20} from "./mocks/MockERC20.sol";
 
 /// @notice getFee against adapters that return a huge value, return fewer than
 ///         32 bytes, have no code, return extra bytes, or burn all their gas.
@@ -23,8 +24,8 @@ contract BpsFeeAdapterCallGuardTest is Test {
   MisbehavingPriceAdapter internal adapterA;
   MisbehavingPriceAdapter internal adapterB;
 
-  address internal tokenA = makeAddr("tokenA");
-  address internal tokenB = makeAddr("tokenB");
+  address internal tokenA;
+  address internal tokenB;
 
   uint64 internal constant DEST = 1;
 
@@ -37,6 +38,8 @@ contract BpsFeeAdapterCallGuardTest is Test {
   uint16 internal constant HEALTHY_FEE = 50;
 
   function setUp() public {
+    tokenA = address(new MockERC20("Token A", "TKA"));
+    tokenB = address(new MockERC20("Token B", "TKB"));
     CommitteeVerifier.DynamicConfig memory dc =
       CommitteeVerifier.DynamicConfig({feeAggregator: makeAddr("agg"), allowlistAdmin: makeAddr("allowlistAdmin")});
     verifier = new BpsFeeCommitteeVerifier(dc, new string[](0), makeAddr("rmn"), bytes4(uint32(1)));
