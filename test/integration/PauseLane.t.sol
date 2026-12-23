@@ -18,10 +18,12 @@ contract PauseLaneHarness is PauseLane {
     string calldata laneName,
     string calldata lanePath,
     Types.LaneConfig memory lane,
-    Types.Deployment memory deployment
+    Types.Deployment memory deployment,
+    address safe,
+    Target target
   ) external {
-    _initOutput(OutputMode.SAFE, outputAlias, address(0x5AFE));
-    _run(laneName, lanePath, lane, deployment);
+    _initOutput(OutputMode.SAFE, outputAlias, safe);
+    _run(laneName, lanePath, lane, deployment, target);
   }
 }
 
@@ -195,7 +197,16 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     lane.dest.chainSelector = DEST;
     lane.versionTag = VERSION_TAG;
 
-    new PauseLaneHarness().runSafe(outputAlias, laneName, lanePath, lane, _fixtureDeployment(lane.source.aliasName));
+    new PauseLaneHarness()
+      .runSafe(
+        outputAlias,
+        laneName,
+        lanePath,
+        lane,
+        _fixtureDeployment(lane.source.aliasName),
+        address(this),
+        PauseLane.Target.ROUTED
+      );
 
     assertFalse(vm.exists(batch), "stale batch removed rather than left importable");
     vm.removeFile(lanePath);
@@ -248,9 +259,28 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     bytes4 tag,
     Types.Deployment memory deployment
   ) internal returns (string memory batch) {
+    return _runPauseAs(name, tag, deployment, address(this), PauseLane.Target.ROUTED);
+  }
+
+  /// @dev `_runPause` with the batch's Safe and the PAUSE_TARGET given. Returns the path of
+  ///      the batch that target writes.
+  function _runPauseAs(
+    string memory name,
+    bytes4 tag,
+    Types.Deployment memory deployment,
+    address safe,
+    PauseLane.Target target
+  ) internal returns (string memory batch) {
     string memory outputAlias = string.concat("test/pause-lane-", name);
     string memory laneName = string.concat("zz-scratch-", name);
-    batch = string.concat("out/safe/", outputAlias, "/pause-lane-", laneName, ".json");
+    batch = string.concat(
+      "out/safe/",
+      outputAlias,
+      "/pause-lane-",
+      laneName,
+      target == PauseLane.Target.DECLARED ? "-declared" : "",
+      ".json"
+    );
     // The example lane records router 0x0, so recordPause leaves the scratch copy alone.
     string memory lanePath = _scratchLane(name, vm.readFile(EXAMPLE_LANE));
 
@@ -260,8 +290,25 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     lane.dest.chainSelector = DEST;
     lane.versionTag = tag;
 
-    new PauseLaneHarness().runSafe(outputAlias, laneName, lanePath, lane, deployment);
-    vm.removeFile(lanePath);
+    PauseLaneHarness harness = new PauseLaneHarness();
+    try harness.runSafe(outputAlias, laneName, lanePath, lane, deployment, safe, target) {
+      vm.removeFile(lanePath);
+    } catch (bytes memory reason) {
+      vm.removeFile(lanePath);
+      assembly ("memory-safe") {
+        revert(add(reason, 0x20), mload(reason))
+      }
+    }
+  }
+
+  /// @dev Hands verifierV2 to `newOwner` (2-step), as a rotation that deployed it from
+  ///      another key would leave it.
+  function _giveV2To(
+    address newOwner
+  ) internal {
+    verifierV2.transferOwnership(newOwner);
+    vm.prank(newOwner);
+    verifierV2.acceptOwnership();
   }
 
   /// @dev Asserts the batch holds exactly one pause call per entry of `targets`, in order,
@@ -349,5 +396,101 @@ contract PauseLaneTest is CommitteeVerifierSetup {
     string memory batch = _runPause("no-route-unconfigured", VERSION_TAG, _fixtureDeployment("zz-scratch-src-chain"));
 
     assertFalse(vm.exists(batch), "no route and declared never configured: nothing staged");
+  }
+
+  // ---------------------------------------------------------------------------
+  //  run: verifiers with different owners never share a batch
+  // ---------------------------------------------------------------------------
+
+  address internal constant OTHER_OWNER = address(0x07E5);
+
+  function test_run_rotation_differentOwners_pausesOnlyRouted() public {
+    Types.Deployment memory deployment = _rotationDeployment();
+    _configureDestOn(verifier, ROUTER);
+    _configureDestOn(verifierV2, ROUTER);
+    _routeDestTo(address(verifier));
+    _giveV2To(OTHER_OWNER);
+
+    string memory batch = _runPause("owners-routed", VERSION_TAG_V2, deployment);
+
+    // The active route's pause is executable by its own owner alone.
+    _assertSinglePauseOf(batch, address(verifier));
+    assertFalse(
+      vm.exists("out/safe/test/pause-lane-owners-routed/pause-lane-zz-scratch-owners-routed-declared.json"),
+      "the declared verifier's pause is left to its own run"
+    );
+  }
+
+  function test_run_rotation_differentOwners_declaredTargetPausesOnlyDeclared() public {
+    Types.Deployment memory deployment = _rotationDeployment();
+    _configureDestOn(verifier, ROUTER);
+    _configureDestOn(verifierV2, ROUTER);
+    _routeDestTo(address(verifier));
+    _giveV2To(OTHER_OWNER);
+
+    string memory batch =
+      _runPauseAs("owners-declared", VERSION_TAG_V2, deployment, OTHER_OWNER, PauseLane.Target.DECLARED);
+
+    _assertSinglePauseOf(batch, address(verifierV2));
+  }
+
+  function test_run_rotation_differentOwners_routedAlreadyPaused_pausesDeclared() public {
+    // Only one call is needed, so it goes in the default batch whatever its owner.
+    Types.Deployment memory deployment = _rotationDeployment();
+    _configureDestOn(verifier, address(0));
+    _configureDestOn(verifierV2, ROUTER);
+    _routeDestTo(address(verifier));
+    _giveV2To(OTHER_OWNER);
+
+    string memory batch =
+      _runPauseAs("owners-routed-paused", VERSION_TAG_V2, deployment, OTHER_OWNER, PauseLane.Target.ROUTED);
+
+    _assertSinglePauseOf(batch, address(verifierV2));
+  }
+
+  function test_run_safeNotOwner_reverts() public {
+    Types.Deployment memory deployment = _rotationDeployment();
+    _configureDestOn(verifier, ROUTER);
+    _routeDestTo(address(verifier));
+
+    vm.expectRevert();
+    this.runPauseExternal("not-owner", VERSION_TAG, deployment, address(0x5AFE), PauseLane.Target.ROUTED);
+  }
+
+  function test_run_declaredTarget_revertsWhenDeclaredIsRouted() public {
+    _configureDestOn(verifier, ROUTER);
+    _routeDestTo(address(verifier));
+    Types.Deployment memory deployment = _fixtureDeployment("zz-scratch-src-chain");
+
+    vm.expectRevert(
+      bytes(
+        "PauseLane: PAUSE_TARGET=declared, but the resolver already routes to the declared verifier - run without it"
+      )
+    );
+    this.runPauseExternal("declared-is-routed", VERSION_TAG, deployment, address(this), PauseLane.Target.DECLARED);
+  }
+
+  /// @dev External so vm.expectRevert sees the revert.
+  function runPauseExternal(
+    string memory name,
+    bytes4 tag,
+    Types.Deployment memory deployment,
+    address safe,
+    PauseLane.Target target
+  ) external returns (string memory) {
+    return _runPauseAs(name, tag, deployment, safe, target);
+  }
+
+  function test_parseTarget() public view {
+    assertEq(uint256(script.parseTarget("")), uint256(PauseLane.Target.ROUTED), "unset is routed");
+    assertEq(uint256(script.parseTarget("routed")), uint256(PauseLane.Target.ROUTED));
+    assertEq(uint256(script.parseTarget("declared")), uint256(PauseLane.Target.DECLARED));
+  }
+
+  function test_parseTarget_revertsOnUnknown() public {
+    vm.expectRevert(bytes("PauseLane: PAUSE_TARGET must be routed or declared, got \"both\""));
+    // the call reverts; there is no value to use
+    // forge-lint: disable-next-line(unused-return)
+    script.parseTarget("both");
   }
 }

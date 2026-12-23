@@ -82,8 +82,26 @@ the committee alongside the verifier if that overlap matters.
 ### Pausing during a rotation
 
 Between steps 4 and 5 the lane file names the new verifier, but the resolver still sends
-through the old one. `make pause-lane` pauses both in one batch, so step 5 does not
-resume sends. While the lane is paused:
+through the old one. `make pause-lane` pauses both:
+
+- **Same owner:** both pauses go in one batch.
+- **Different owners** (for example, the new verifier is still owned by its deployer):
+  calls for different owners never share a batch, because the owner of one verifier cannot
+  execute the other's call, and the whole batch would revert with the lane still open. The
+  default run pauses only the verifier the resolver sends through, so that pause needs no
+  other signer, and prints the next command. Run it as the new verifier's owner:
+
+  ```bash
+  make pause-lane LANE=sepolia-to-base_sepolia PAUSE_TARGET=declared RPC_URL=$SEPOLIA_RPC_URL OUTPUT_MODE=SAFE SAFE_ADDRESS=<its owner>
+  ```
+
+  It writes its own batch, `pause-lane-<lane>-declared.json`. Until it executes,
+  `make drift` reports the new verifier's live router, and step 5
+  (`apply-outbound-implementations`) refuses to route the lane to it, so the cutover cannot
+  resume sends.
+
+In SAFE mode each batch is built only if `SAFE_ADDRESS` owns every verifier it pauses.
+While the lane is paused:
 
 - **To resume**, delete the `router` key from the lane file, run `apply-remote-config` for
   the new tag, then run step 5. Sends resume through the new verifier.
