@@ -142,13 +142,13 @@ contract BpsFeeCommitteeVerifier is CommitteeVerifier {
         continue; // fail-open: contributes zero value
       }
       // Broken price feeds revert or get skipped depending on the configuration
-      uint256 v;
+      uint256 tokenValueUSDCents;
       if (requireAllPriced) {
-        v = adapter.getValueInUSDCents(message.tokenAmounts[i].amount);
+        tokenValueUSDCents = adapter.getValueInUSDCents(message.tokenAmounts[i].amount);
       } else {
-        v = _tryGetValueInUSDCents(adapter, message.tokenAmounts[i].amount);
+        tokenValueUSDCents = _tryGetValueInUSDCents(adapter, message.tokenAmounts[i].amount);
       }
-      valueUSDCents = _addCapped(valueUSDCents, v);
+      valueUSDCents = _addCapped(valueUSDCents, tokenValueUSDCents);
     }
 
     uint256 fee = (valueUSDCents * uint256(cfg.feeBps)) / 10_000; // feeBps 5 -> 0.05%
