@@ -18,7 +18,8 @@ import {console2} from "forge-std/console2.sol";
 /// @dev Removals: a version the resolver maps that no `verifiers[]` entry declares is
 ///      typically a retired verifier's. Clearing it is OPT-IN: with
 ///      REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true the run stages `{version, address(0)}`
-///      in the same call; without it the run only WARNs.
+///      in the same call; without it the run only WARNs. A version the deployment record
+///      still holds is never removed: with the opt-in set, the run reverts.
 ///
 /// Usage:
 ///   OUTPUT_MODE=SAFE forge script script/configure/ApplyInboundImplementationUpdates.s.sol \
@@ -147,6 +148,8 @@ contract ApplyInboundImplementationUpdates is BaseScript {
   /// @notice The removals a run would stage: every version the resolver maps that no
   ///         `verifiers[]` entry declares when `removeUndeclared` is set, otherwise none,
   ///         with a WARN per version. Each removal is a `{version, address(0)}` entry.
+  /// @dev Reverts when `removeUndeclared` is set and the deployment record still holds an
+  ///      undeclared version.
   function removalsFor(
     Types.Deployment memory deployment,
     Types.OperatorConfig memory operator
@@ -160,6 +163,16 @@ contract ApplyInboundImplementationUpdates is BaseScript {
       if (entries[i].declared) continue;
       string memory tag = ConfigLib.tagToString(entries[i].version);
       if (removeUndeclared) {
+        require(
+          !entries[i].recorded,
+          string.concat(
+            "ApplyInboundImplementationUpdates: versionTag ",
+            tag,
+            " has no verifiers[] entry but is still in the deployment record of ",
+            deployment.aliasName,
+            " - restore the verifiers[] entry, or delete the record entry first if the verifier is retired"
+          )
+        );
         console2.log("  version REMOVAL STAGED (no verifiers[] entry declares it):", tag);
         removals[staged++] =
           VersionedVerifierResolver.InboundImplementationArgs({version: entries[i].version, verifier: address(0)});
@@ -172,7 +185,7 @@ contract ApplyInboundImplementationUpdates is BaseScript {
     if (left > 0) {
       console2.log(
         string.concat(
-          "  WARN messages carrying it still resolve. To clear it: REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound CHAIN=",
+          "  WARN messages carrying it still resolve. To clear it, delete its deployment record entry if it has one, then run: REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound CHAIN=",
           deployment.aliasName
         )
       );

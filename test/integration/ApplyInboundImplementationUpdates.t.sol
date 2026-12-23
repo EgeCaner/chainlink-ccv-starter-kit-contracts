@@ -216,19 +216,41 @@ contract ApplyInboundImplementationUpdatesTest is CommitteeVerifierSetup {
   }
 
   function test_removalsFor_withTheOptIn_stagesEveryUndeclaredVersion() public {
-    Types.Deployment memory deployment = _deploymentBoth();
+    _deploySecondVerifier();
     assertTrue(_applyInbound(VERSION, address(verifier)), "setup: apply failed");
     assertTrue(_applyInbound(VERSION_TAG_V2, address(verifierV2)), "setup: apply failed");
     assertTrue(_applyInbound(0xDEADBEEF, address(0xBAD)), "setup: apply failed");
     script.setRemoveUndeclared(true);
 
-    VersionedVerifierResolver.InboundImplementationArgs[] memory removals = script.removalsFor(deployment, _operator());
+    VersionedVerifierResolver.InboundImplementationArgs[] memory removals =
+      script.removalsFor(_fixtureDeployment(DEST_ALIAS), _operator());
 
     assertEq(removals.length, 2, "both undeclared versions, not the declared one");
-    assertEq(removals[0].version, VERSION_TAG_V2, "a recorded verifier with no verifiers[] entry");
-    assertEq(removals[1].version, bytes4(0xDEADBEEF), "a version the record does not hold either");
+    assertEq(removals[0].version, VERSION_TAG_V2, "a retired verifier's version");
+    assertEq(removals[1].version, bytes4(0xDEADBEEF), "a version config never declared");
     assertEq(removals[0].verifier, address(0), "a removal maps the version to zero");
     assertEq(removals[1].verifier, address(0), "a removal maps the version to zero");
+  }
+
+  function test_removalsFor_withTheOptIn_revertsWhenTheVersionIsStillRecorded() public {
+    Types.Deployment memory deployment = _deploymentBoth();
+    Types.OperatorConfig memory operator = _operator();
+    assertTrue(_applyInbound(VERSION_TAG_V2, address(verifierV2)), "setup: apply failed");
+    script.setRemoveUndeclared(true);
+
+    vm.expectRevert(
+      bytes(
+        string.concat(
+          "ApplyInboundImplementationUpdates: versionTag 0x00010002 has no verifiers[] entry",
+          " but is still in the deployment record of ",
+          DEST_ALIAS,
+          " - restore the verifiers[] entry, or delete the record entry first if the verifier is retired"
+        )
+      )
+    );
+    // the expected revert is the assertion; the call returns no value
+    // forge-lint: disable-next-line(unused-return)
+    script.removalsFor(deployment, operator);
   }
 
   function test_removalsFor_nothingUndeclared_isEmpty() public {
@@ -265,11 +287,11 @@ contract ApplyInboundImplementationUpdatesTest is CommitteeVerifierSetup {
 
   function test_run_withTheOptIn_upsertsAndRemovesInOneCall() public {
     string memory outputAlias = "test/inbound-upsert-and-remove";
-    Types.Deployment memory deployment = _deploymentBoth();
+    _deploySecondVerifier();
     assertTrue(_applyInbound(VERSION_TAG_V2, address(verifierV2)), "setup: apply failed");
     script.setRemoveUndeclared(true);
 
-    script.runSafe(outputAlias, DEST_ALIAS, deployment, _operator(), _oneDestLane());
+    script.runSafe(outputAlias, DEST_ALIAS, _fixtureDeployment(DEST_ALIAS), _operator(), _oneDestLane());
 
     assertEq(_execBatch(_batchPath(outputAlias, BATCH)), 1, "one call carries both");
     assertEq(_inboundImplementation(VERSION), address(verifier), "declared tag mapped");

@@ -346,10 +346,11 @@ rejects a record whose entries are missing their `args`/`encodedArgs` rather tha
 them as zeroes. `contract` is the one exception: an entry without it predates the field and
 reads as `CommitteeVerifier`.
 
-Retiring a verifier once its lanes have drained: revoke its committees first (that needs
-the record entry), delete its `verifiers[]` entry from the operator file together with its
-entry in the record, then run `REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make
-apply-inbound` (it stages `{tag, address(0)}` on the resolver).
+Retiring a verifier once its lanes have drained: revoke its committees and sweep its fees
+first (both need the record entry), delete its `verifiers[]` entry from the operator file
+together with its entry in the record, then run `REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make
+apply-inbound` (it stages `{tag, address(0)}` on the resolver, and refuses while the record
+still holds the tag).
 `DriftCheck` compares the inbound map closed-world against the `verifiers[]` entries, so a
 tag left on the resolver or in the record without one is reported as drift.
 

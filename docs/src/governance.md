@@ -61,7 +61,8 @@ apply-signature-configs`; see [Retiring a lane](configure.md#retiring-a-lane).
 For the resolver maps that means an inbound `versionTag` with no `verifiers[]` entry in the
 chain's operator file, or an outbound destination no lane from this chain declares. Clear them
 with `REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound` and
-`REMOVE_UNDECLARED_OUTBOUND_IMPLEMENTATIONS=true make apply-outbound`.
+`REMOVE_UNDECLARED_OUTBOUND_IMPLEMENTATIONS=true make apply-outbound`. `apply-inbound` refuses to
+clear a tag the deployment record still holds.
 
 Two lane files for the same direction touching this chain are reported as drift too, even
 when the chain matches both: every configure script refuses to run until one file is

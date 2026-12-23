@@ -317,7 +317,7 @@ contract DriftCheck is Script {
             tag,
             " (no verifiers[] entry in config/operator/chains/",
             operator.aliasName,
-            ".json) - add the entry, or remove the mapping: REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound CHAIN=",
+            ".json) - add the entry, or remove the mapping: delete its deployment record entry if it has one, then run REMOVE_UNDECLARED_INBOUND_IMPLEMENTATIONS=true make apply-inbound CHAIN=",
             operator.aliasName
           )
         );
